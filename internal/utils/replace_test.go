@@ -1,41 +1,52 @@
 package utils
 
-import "testing"
+import (
+	"slices"
+	"strings"
+	"testing"
+)
 
-func TestReplaceArgumentsSorted(t *testing.T) {
-	got := ReplaceArgumentsSorted("uv pip instol", "instol",
-		[]string{"uninstall", "list", "install"})
-	want := []string{"uv pip install", "uv pip uninstall", "uv pip list"}
-	if len(got) != len(want) {
-		t.Fatalf("ReplaceArgumentsSorted() = %q, want %q", got, want)
-	}
-	for index := range want {
-		if got[index] != want[index] {
-			t.Fatalf("ReplaceArgumentsSorted() = %q, want %q", got, want)
-		}
+func TestReplaceArgumentsBoundaries(t *testing.T) {
+	for _, tc := range []struct {
+		name, script, from string
+		targets, want      []string
+	}{
+		{"suffix wins", "git brnch brnch", "brnch", []string{"show", "brnch", "list", "show"}, []string{"git brnch show", "git brnch list", "git brnch show"}},
+		{"first interior match", "git brnch brnch --all", "brnch", []string{"", "branch"}, []string{"git  brnch --all", "git branch brnch --all"}},
+		{"part of another argument", "git brnches --all", "brnch", []string{"branch"}, nil},
+		{"command name is not an argument", "git status", "git", []string{"gh"}, nil},
+		{"tab is not a boundary", "git\tbrnch", "brnch", []string{"branch"}, nil},
+		{"empty argument", "git  status", "", []string{"--help"}, []string{"git --help status"}},
+		{"multi-word argument", "git foo bar baz", "foo bar", []string{"qux"}, []string{"git qux baz"}},
+		{"no targets", "git brnch", "brnch", nil, nil},
+		{"only unchanged target", "git brnch", "brnch", []string{"brnch"}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := ReplaceArguments(tc.script, tc.from, tc.targets); got == nil || !slices.Equal(got, tc.want) {
+				t.Fatalf("ReplaceArguments() = %#v, want non-nil slice with %q", got, tc.want)
+			}
+		})
 	}
 }
 
-func TestFindLineByPrefix(t *testing.T) {
-	testCases := []struct {
-		name   string
-		output string
-		prefix string
-		want   string
-		found  bool
+var benchmarkReplacements []string
+
+func BenchmarkReplaceArguments(b *testing.B) {
+	longPrefix := "git " + strings.Repeat("--config-option=value ", 100)
+	targets := []string{"branch", "show", "checkout", "list", "status", "push", "fetch", "pull"}
+	for _, tc := range []struct {
+		name, script string
+		targets      []string
 	}{
-		{"exact", "a\nb\nc\n", "b", "b", true},
-		{"leading whitespace", "\n\tgit branch --set-upstream-to=origin/main main\n\n\n", "git branch --set-upstream-to", "git branch --set-upstream-to=origin/main main", true},
-		{"crlf", "a\r\nb\r\n", "b", "b", true},
-		{"missing", "a\nb\n", "c", "", false},
-		{"empty", "", "a", "", false},
-	}
-	for _, testCase := range testCases {
-		t.Run(testCase.name, func(t *testing.T) {
-			got, found := FindLineByPrefix(testCase.output, testCase.prefix)
-			if got != testCase.want || found != testCase.found {
-				t.Fatalf("FindLineByPrefix(%q, %q) = %q, %t; want %q, %t",
-					testCase.output, testCase.prefix, got, found, testCase.want, testCase.found)
+		{"short_single", "git brnch --all", targets[:1]},
+		{"short_batch", "git brnch --all", targets},
+		{"long_batch", longPrefix + "brnch --all", targets},
+		{"long_miss", longPrefix + "branch --all", targets},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				benchmarkReplacements = ReplaceArguments(tc.script, "brnch", tc.targets)
 			}
 		})
 	}

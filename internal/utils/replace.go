@@ -8,25 +8,39 @@ import (
 
 // ReplaceArgument replaces a single command line argument.
 func ReplaceArgument(script, from, to string) string {
-	suffix := " " + from
-	if strings.HasSuffix(script, suffix) {
-		return script[:len(script)-len(suffix)] + " " + to
+	start := argumentStart(script, from)
+	if start < 0 {
+		return script
 	}
-	search := " " + from + " "
-	if before, after, ok := strings.Cut(script, search); ok {
-		return before + " " + to + " " + after
+	return script[:start] + to + script[start+len(from):]
+}
+
+// argumentStart prefers a trailing match over the first space-delimited match.
+func argumentStart(script, from string) int {
+	if strings.HasSuffix(script, " "+from) {
+		return len(script) - len(from)
 	}
-	return script
+	if index := strings.Index(script, " "+from+" "); index >= 0 {
+		return index + 1
+	}
+	return -1
 }
 
 // ReplaceArguments replaces from with every target and returns the commands
 // that actually changed.
 func ReplaceArguments(script, from string, targets []string) []string {
+	if len(targets) == 0 {
+		return []string{}
+	}
+	start := argumentStart(script, from)
+	if start < 0 {
+		return []string{}
+	}
+	before, after := script[:start], script[start+len(from):]
 	corrected := make([]string, 0, len(targets))
 	for _, target := range targets {
-		replaced := ReplaceArgument(script, from, target)
-		if replaced != script {
-			corrected = append(corrected, replaced)
+		if target != from {
+			corrected = append(corrected, before+target+after)
 		}
 	}
 	return corrected
