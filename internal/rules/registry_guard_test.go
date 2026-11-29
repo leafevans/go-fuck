@@ -297,6 +297,8 @@ func allExpectedRuleNames() []string {
 // implement or test a single rule. They are skipped by the file guards.
 var registryGuardHelperFiles = map[string]bool{
 	"registry.go":                    true,
+	"enablement.go":                  true,
+	"enablement_test.go":             true,
 	"invocation.go":                  true,
 	"git_command_edit.go":            true,
 	"git_command_edit_test.go":       true,
