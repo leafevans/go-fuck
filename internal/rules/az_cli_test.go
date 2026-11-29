@@ -38,4 +38,7 @@ func TestRuleAzCLI(t *testing.T) {
 		[]string{"az provider list"})
 	assertNewCommands(t, rule, "az provider lis", azCLIMisspelledSubcommand,
 		[]string{"az provider list"})
+	assertNewCommands(t, rule, "az provider lis", azCLINoSuggestions, nil)
+	assertNewCommands(t, rule, "az provider lis", azCLIMisspelledSubcommand+"\nThe most similar choice to 'lis' is:\n    show\n",
+		[]string{"az provider list", "az provider show"})
 }

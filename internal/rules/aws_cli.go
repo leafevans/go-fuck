@@ -26,16 +26,7 @@ func awsCLIMatch(command *types.Command) bool {
 
 // awsCLINewCommand replaces the invalid aws choice with the suggested choices.
 func awsCLINewCommand(command *types.Command) ([]string, error) {
-	mistake := awsCLIInvalidChoice.FindStringSubmatch(command.Output)
-	if mistake == nil {
-		return nil, nil
-	}
-	options := awsCLIOptions.FindAllStringSubmatch(command.Output, -1)
-	results := make([]string, 0, len(options))
-	for _, option := range options {
-		results = append(results, utils.ReplaceArgument(command.Script, mistake[1], option[1]))
-	}
-	return results, nil
+	return cliChoiceCorrections(command, awsCLIInvalidChoice, awsCLIOptions), nil
 }
 
 func init() {

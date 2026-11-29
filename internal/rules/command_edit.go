@@ -9,6 +9,20 @@ import (
 	"github.com/leafevans/go-fuck/v4/internal/utils"
 )
 
+// cliChoiceCorrections keeps the order of suggestions in the diagnostic.
+func cliChoiceCorrections(command *types.Command, invalid, choices *lazyRegexp) []string {
+	mistake := invalid.FindStringSubmatch(command.Output)
+	if mistake == nil {
+		return nil
+	}
+	options := choices.FindAllStringSubmatch(command.Output, -1)
+	results := make([]string, 0, len(options))
+	for _, option := range options {
+		results = append(results, utils.ReplaceArgument(command.Script, mistake[1], option[1]))
+	}
+	return results
+}
+
 // cliSubcommandCorrections follows the diagnostic's command path before
 // replacing the failed subcommand. Unknown flags make the path ambiguous.
 func cliSubcommandCorrections(command *types.Command, apps []string, path []string, broken string, suggestions []string, options func(string) commandOption) []string {
