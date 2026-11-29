@@ -47,7 +47,6 @@ type Request struct {
 type Result struct {
 	Output   string
 	Source   Source
-	OK       bool
 	Duration time.Duration
 }
 
@@ -57,13 +56,13 @@ func Capture(request Request) (result Result) {
 	defer func() {
 		result.Duration = time.Since(started)
 		logs.Debug("Capture mode=%s source=%s ok=%t took=%s",
-			request.Mode, result.Source, result.OK, result.Duration)
+			request.Mode, result.Source, result.Source != SourceNone, result.Duration)
 	}()
 
 	if request.Mode == ModeAuto || request.Mode == ModeInstant {
 		if logPath := instant.LogPath(); logPath != "" {
 			if logOutput, ok := instant.LastOutput(logPath, request.Script); ok {
-				return Result{Output: logOutput, Source: SourceInstantLog, OK: true}
+				return Result{Output: logOutput, Source: SourceInstantLog}
 			}
 			logs.Debug("Command not found in the instant mode log")
 		} else {
@@ -73,7 +72,7 @@ func Capture(request Request) (result Result) {
 
 	if request.Mode != ModeInstant && request.AllowRerun {
 		if commandOutput, ok := output.Rerun(request.Expanded); ok {
-			return Result{Output: commandOutput, Source: SourceRerun, OK: true}
+			return Result{Output: commandOutput, Source: SourceRerun}
 		}
 	}
 	return Result{Source: SourceNone}

@@ -39,7 +39,7 @@ func TestAutoPrefersInstantLog(t *testing.T) {
 		AllowRerun: true,
 		Mode:       ModeAuto,
 	})
-	if !result.OK || result.Source != SourceInstantLog || result.Output != "from-log" {
+	if result.Source != SourceInstantLog || result.Output != "from-log" {
 		t.Fatalf("Capture() = %+v, want the instant log output", result)
 	}
 }
@@ -52,12 +52,12 @@ func TestAutoFallsBackToRerun(t *testing.T) {
 		Expanded: "echo from-rerun",
 		Mode:     ModeAuto,
 	}
-	if result := Capture(request); result.OK || result.Source != SourceNone || result.Output != "" {
+	if result := Capture(request); result.Source != SourceNone || result.Output != "" {
 		t.Fatalf("Capture() with reruns disabled = %+v, want unavailable output", result)
 	}
 	request.AllowRerun = true
 	result := Capture(request)
-	if !result.OK || result.Source != SourceRerun || !strings.Contains(result.Output, "from-rerun") {
+	if result.Source != SourceRerun || !strings.Contains(result.Output, "from-rerun") {
 		t.Fatalf("Capture() = %+v, want rerun fallback", result)
 	}
 	if result.Duration <= 0 {
@@ -73,7 +73,7 @@ func TestInstantModeDoesNotRerun(t *testing.T) {
 		AllowRerun: true,
 		Mode:       ModeInstant,
 	})
-	if result.OK || result.Source != SourceNone || result.Output != "" {
+	if result.Source != SourceNone || result.Output != "" {
 		t.Fatalf("Capture() = %+v, want unavailable instant output", result)
 	}
 }
@@ -87,7 +87,7 @@ func TestRerunModeIgnoresInstantLog(t *testing.T) {
 		AllowRerun: true,
 		Mode:       ModeRerun,
 	})
-	if !result.OK || result.Source != SourceRerun || !strings.Contains(result.Output, "from-rerun") {
+	if result.Source != SourceRerun || !strings.Contains(result.Output, "from-rerun") {
 		t.Fatalf("Capture() = %+v, want forced rerun output", result)
 	}
 }
