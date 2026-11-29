@@ -91,4 +91,5 @@ func TestRuleAwsCLI(t *testing.T) {
 		[]string{"aws dynamodb scan"})
 	assertNewCommands(t, rule, "aws dynamodb t-item", awsCLIMisspelledSubcommandWithMultipleOptions,
 		[]string{"aws dynamodb put-item", "aws dynamodb get-item"})
+	assertNewCommands(t, rule, "aws dynamodb t-item", awsCLINoSuggestions, nil)
 }

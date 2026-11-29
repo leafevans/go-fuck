@@ -26,16 +26,7 @@ func azCLIMatch(command *types.Command) bool {
 
 // azCLINewCommand replaces the invalid az command with the suggested choices.
 func azCLINewCommand(command *types.Command) ([]string, error) {
-	mistake := azCLIInvalidChoice.FindStringSubmatch(command.Output)
-	if mistake == nil {
-		return nil, nil
-	}
-	options := azCLIOptions.FindAllStringSubmatch(command.Output, -1)
-	results := make([]string, 0, len(options))
-	for _, option := range options {
-		results = append(results, utils.ReplaceArgument(command.Script, mistake[1], option[1]))
-	}
-	return results, nil
+	return cliChoiceCorrections(command, azCLIInvalidChoice, azCLIOptions), nil
 }
 
 func init() {
