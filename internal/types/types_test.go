@@ -10,7 +10,6 @@ import (
 
 	"github.com/leafevans/go-fuck/v4/internal/capture"
 	"github.com/leafevans/go-fuck/v4/internal/conf"
-	"github.com/leafevans/go-fuck/v4/internal/consts"
 	"github.com/leafevans/go-fuck/v4/internal/logs"
 	"github.com/leafevans/go-fuck/v4/internal/shells"
 )
@@ -161,56 +160,6 @@ func TestRuleDefaults(t *testing.T) {
 	rule := NewRule("test", func(*Command) bool { return true }, func(*Command) ([]string, error) { return nil, nil })
 	if !rule.EnabledByDefault || !rule.RequiresOutput || rule.Priority != 1000 {
 		t.Fatalf("unexpected defaults: %+v", rule)
-	}
-}
-
-func TestRuleIsEnabled(t *testing.T) {
-	resetTypesState(t)
-
-	enabled := NewRule("git", nil, nil)
-	disabled := NewRule("git", nil, nil)
-	disabled.EnabledByDefault = false
-
-	cases := []struct {
-		rules    []string
-		rule     *Rule
-		expected bool
-	}{
-		{[]string{"All rules enabled"}, enabled, true},
-		{[]string{"All rules enabled"}, disabled, false},
-		{[]string{}, enabled, false},
-		{[]string{}, disabled, false},
-		{[]string{"All rules enabled", "git"}, disabled, true},
-		{[]string{"git"}, disabled, true},
-		{[]string{"other"}, enabled, false},
-	}
-	for _, testCase := range cases {
-		conf.Current().Rules = testCase.rules
-		if got := testCase.rule.IsEnabled(); got != testCase.expected {
-			t.Errorf("IsEnabled() with rules %v = %v, want %v", testCase.rules, got, testCase.expected)
-		}
-	}
-}
-
-func TestRuleIsEnabledProbesOnlyDefaults(t *testing.T) {
-	resetTypesState(t)
-	rule := NewRule("tool", nil, nil)
-	calls := 0
-	rule.DefaultProbe = func() bool {
-		calls++
-		return false
-	}
-	conf.Current().Rules = []string{consts.AllEnabled, rule.Name}
-	if !rule.IsEnabled() || calls != 0 {
-		t.Fatal("explicitly enabled rule should bypass the default probe")
-	}
-	conf.Current().Rules = nil
-	if rule.IsEnabled() || calls != 0 {
-		t.Fatal("unlisted rule should bypass the default probe in an explicit rule set")
-	}
-	conf.Current().Rules = []string{consts.AllEnabled}
-	if rule.IsEnabled() || calls != 1 {
-		t.Fatal("default rule set should consult the default probe")
 	}
 }
 

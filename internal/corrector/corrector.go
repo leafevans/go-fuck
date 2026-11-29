@@ -61,14 +61,13 @@ func walkEnabledRules(settings *conf.Settings, all []*types.Rule, visit func(*ty
 	}
 	defaults := slices.Contains(settings.Rules, consts.AllEnabled)
 	for _, rule := range all {
-		if _, skip := excluded[rule.Name]; skip {
+		_, skip := excluded[rule.Name]
+		switch rules.ConfiguredEnablement(rule, skip, !skip && slices.Contains(settings.Rules, rule.Name), defaults) {
+		case rules.Excluded:
 			logs.Debug("Ignoring excluded rule: %s", rule.Name)
-			continue
+		case rules.Enabled:
+			visit(rule)
 		}
-		if !slices.Contains(settings.Rules, rule.Name) && (!defaults || !rule.DefaultEnabled()) {
-			continue
-		}
-		visit(rule)
 	}
 }
 

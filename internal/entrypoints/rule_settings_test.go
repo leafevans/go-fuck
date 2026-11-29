@@ -5,11 +5,13 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/leafevans/go-fuck/v4/internal/conf"
 	"github.com/leafevans/go-fuck/v4/internal/consts"
+	"github.com/leafevans/go-fuck/v4/internal/corrector"
 	"github.com/leafevans/go-fuck/v4/internal/logs"
 )
 
@@ -113,10 +115,64 @@ func TestPriorityConflictsSortedAndDeduplicated(t *testing.T) {
 		`priority "git_commit_add" is ignored because the rule is not enabled`,
 		`priority "git_push" is ignored because the rule is not enabled`,
 	}
-	for i := 0; i < 20; i++ {
+	for range 20 {
 		if got := conflictingRuleSettings(settings); !reflect.DeepEqual(got, want) {
 			t.Fatalf("got %q, want %q", got, want)
 		}
+	}
+}
+
+func TestConflictingRuleSettingsMixedEntries(t *testing.T) {
+	settings := conf.Default()
+	settings.Rules = []string{"git_push", " " + consts.AllEnabled + " ", " git_push ", "git_commit_add", " unknown ", " "}
+	settings.ExcludeRules = []string{" git_commit_add ", "git_push", " git_push ", "unknown", " "}
+	settings.Priority = map[string]int{"git_push": 1, " git_push ": 2, "git_add": 3, "unknown": 4}
+	want := []string{
+		`priority "git_push" is ignored because the rule is excluded`,
+		`rules "git_commit_add" also appears in exclude_rules`,
+		`rules "git_push" also appears in exclude_rules`,
+	}
+	if got := conflictingRuleSettings(settings); !reflect.DeepEqual(got, want) {
+		t.Fatalf("conflictingRuleSettings() = %q, want %q", got, want)
+	}
+}
+
+func TestPriorityDiagnosticsAgreeWithRuleSelection(t *testing.T) {
+	resetEntrypointsState(t)
+	settings := conf.Current()
+	settings.Priority = map[string]int{"git_add": 10, "git_commit_add": 20, "git_push": 30}
+	for _, tc := range []struct {
+		name             string
+		listed, excluded []string
+		want             []string
+	}{
+		{"explicit order", []string{"git_commit_add", "git_add"}, nil, []string{"git_add", "git_commit_add"}},
+		{"exclusion wins", []string{"git_add", "git_push"}, []string{"git_push"}, []string{"git_add"}},
+		{"defaults", []string{consts.AllEnabled, "git_add"}, []string{"git_push"}, []string{"git_add", "git_commit_add"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			settings.Rules, settings.ExcludeRules = tc.listed, tc.excluded
+			var selected []string
+			for _, rule := range corrector.GetRules() {
+				if _, ok := settings.Priority[rule.Name]; ok {
+					selected = append(selected, rule.Name)
+				}
+			}
+			if !reflect.DeepEqual(selected, tc.want) {
+				t.Fatalf("selected priority rules = %q, want %q", selected, tc.want)
+			}
+			warnings := conflictingRuleSettings(settings)
+			for name := range settings.Priority {
+				prefix := "priority \"" + name + "\" is ignored"
+				ignored := false
+				for _, warning := range warnings {
+					ignored = ignored || strings.HasPrefix(warning, prefix)
+				}
+				if ignored == slices.Contains(selected, name) {
+					t.Errorf("priority warning for %q disagrees with selection: selected %q, warnings %q", name, selected, warnings)
+				}
+			}
+		})
 	}
 }
 

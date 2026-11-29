@@ -7,14 +7,12 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/leafevans/go-fuck/v4/internal/capture"
 	"github.com/leafevans/go-fuck/v4/internal/conf"
-	"github.com/leafevans/go-fuck/v4/internal/consts"
 	"github.com/leafevans/go-fuck/v4/internal/logs"
 	"github.com/leafevans/go-fuck/v4/internal/shells"
 )
@@ -212,15 +210,6 @@ func (r *Rule) DefaultEnabled() bool {
 		return r.DefaultProbe()
 	}
 	return r.EnabledByDefault
-}
-
-// IsEnabled reports whether the rule is enabled by the settings.
-func (r *Rule) IsEnabled() bool {
-	rules := conf.Current().Rules
-	if slices.Contains(rules, r.Name) {
-		return true
-	}
-	return slices.Contains(rules, consts.AllEnabled) && r.DefaultEnabled()
 }
 
 // IsMatch reports whether the rule matches the command. A panicking or

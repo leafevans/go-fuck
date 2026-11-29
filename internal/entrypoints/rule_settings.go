@@ -98,12 +98,10 @@ func conflictingRuleSettings(settings *conf.Settings) []string {
 		seen[message] = true
 		conflicts = append(conflicts, message)
 	}
-	for _, name := range settings.Rules {
-		name = strings.TrimSpace(name)
-		if name == "" || name == consts.AllEnabled || !excluded[name] {
-			continue
+	for name := range listed {
+		if excluded[name] {
+			conflicts = append(conflicts, "rules "+strconv.Quote(name)+" also appears in exclude_rules")
 		}
-		add("rules " + strconv.Quote(name) + " also appears in exclude_rules")
 	}
 	for name := range settings.Priority {
 		name = strings.TrimSpace(name)
@@ -111,10 +109,10 @@ func conflictingRuleSettings(settings *conf.Settings) []string {
 		if rule == nil {
 			continue
 		}
-		switch {
-		case excluded[name]:
+		switch rules.ConfiguredEnablement(rule, excluded[name], listed[name], allEnabled) {
+		case rules.Excluded:
 			add("priority " + strconv.Quote(name) + " is ignored because the rule is excluded")
-		case !listed[name] && (!allEnabled || !rule.DefaultEnabled()):
+		case rules.NotEnabled:
 			add("priority " + strconv.Quote(name) + " is ignored because the rule is not enabled")
 		}
 	}
