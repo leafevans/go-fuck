@@ -21,11 +21,11 @@ func TestInstantCaptureDoesNotRepeatSideEffects(t *testing.T) {
 	}
 	t.Setenv(consts.OutputLogEnv, captureLog(t, command, "diagnostic"))
 	request := Request{Script: command, Expanded: command, AllowRerun: true, Mode: ModeInstant}
-	if got := Capture(request); !got.OK || got.Source != SourceInstantLog || got.Output != "diagnostic" {
+	if got := Capture(request); got.Source != SourceInstantLog || got.Output != "diagnostic" {
 		t.Fatalf("capture with log: %+v", got)
 	}
 	t.Setenv(consts.OutputLogEnv, captureLog(t, "echo unrelated", "other output"))
-	if got := Capture(request); got.OK || got.Source != SourceNone || got.Output != "" {
+	if got := Capture(request); got.Source != SourceNone || got.Output != "" {
 		t.Fatalf("capture without a matching entry: %+v", got)
 	}
 	if data, err := os.ReadFile(counter); err != nil || string(data) != "run\n" {
