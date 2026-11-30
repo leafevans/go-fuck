@@ -7,14 +7,13 @@
 [![Go Reference](https://pkg.go.dev/badge/github.com/leafevans/go-fuck/v4.svg)](https://pkg.go.dev/github.com/leafevans/go-fuck/v4)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-
 `go-fuck` suggests a fix for your last failed shell command. Run `fuck`, review the suggestion,
 and press Enter to apply it. It is a Go reimplementation of [thefuck](https://github.com/nvbn/thefuck)
 that ships as a single binary.
 
-[Quick start](#quick-start) · [Installation](#installation) · [Settings](#settings) · [Troubleshooting](#shell-setup)
+[Quick start](#quick-start) · [Installation](#installation) · [Settings](#settings) · [Troubleshooting](#troubleshooting) · [Documentation](#documentation)
 
-![go-fuck correcting a failed git push](docs/example.gif)
+![go-fuck correcting a failed git push](docs/assets/example.gif)
 
 ```console
 $ git push
@@ -52,8 +51,8 @@ re-running the original or applying a fix. By default, capture may fall back to 
 original when terminal output is unavailable; see [capture modes](#terminal-capture-and-instant-mode).
 
 See [Installation](#installation) for archives and checksum verification, or run `go-fuck --doctor`
-if the alias is not working. Settings and JSON compatibility are documented in
-[the upgrade guide](UPGRADING.md).
+if the alias is not working. See the [configuration reference](docs/configuration.md) for settings
+and [the upgrade guide](UPGRADING.md) for compatibility and migration notes.
 
 ## Contents
 
@@ -115,8 +114,8 @@ baseline with `go run ./tools/benchguard -bench benchmark.txt -baseline benchmar
 - Shell integration for **bash**, **zsh**, **fish**, **tcsh** and **PowerShell**.
 - Machine readable JSON output for editor plugins, scripts and AI agents with `--json`.
 - Interactive confirmation prompt with keyboard navigation, or skip it with `-y`/`--yes`.
-- Zero-rerun terminal capture by default for Bash, Zsh and PowerShell, with explicit `auto`,
-  `instant` and `rerun` policies.
+- Terminal capture for Bash, Zsh, Fish and PowerShell, with explicit `auto`, `instant` and `rerun`
+  policies; `auto` falls back to re-running when capture is unavailable.
 - `--explain` reports capture provenance, matching rules, explanations, side effects and execution
   order without executing anything.
 - Re-runs go-fuck when the corrected command fails with `-r`/`--repeat`; `--force-command` fixes an
@@ -367,25 +366,26 @@ $ fuck
 
 Common options:
 
-| Option                               | Meaning                                                                                                                                                                                                   |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `-y`, `--yes`, `--yeah`, `--hard`    | execute the first suggestion without asking                                                                                                                                                               |
-| `-r`, `--repeat`                     | re-run go-fuck if the corrected command fails                                                                                                                                                             |
-| `--force-command CMD`                | fix `CMD` instead of the previous command                                                                                                                                                                 |
-| `--output-from FILE`                 | read the output of `--force-command` from `FILE` (or standard input with `-`) instead of re-running it                                                                                                    |
-| `--doctor`                           | print a diagnostic report: detected shell, alias, settings file, history and optional integrations; `--doctor --json` prints it as JSON                                                                   |
-| `--list-rules`                       | print the names of the built-in rules and exit (useful for the `rules`, `exclude_rules` and `priority` settings); with `--json` one object per rule with its priority and flags                           |
-| `--no-rerun`                         | never re-run the original command to collect output; use supplied output or the instant log when available                                                                                                |
-| `--capture-mode MODE`                | choose `auto`, `instant` or `rerun` capture policy                                                                                                                                                        |
-| `--preview`                          | show suggestions without re-running the original command, prompting, or applying a fix; combine with `--json` for structured output                                                                       |
-| `--explain`                          | show capture provenance, rules, side effects and execution order without executing the suggestion                                                                                                         |
-| `--json`                             | print suggestions as JSON without executing them; add `--no-rerun` to prevent re-running the original command                                                                                             |
-| `-d`, `--debug`                      | print debug information to stderr                                                                                                                                                                         |
-| `-v`, `--version`                    | print version/build information to stdout: a themed banner in a terminal, one line when piped; `--debug --version` adds the config path, executable path, build module, instant mode, fzf and alias state |
-| `-h`, `--help`                       | print the full option list to stdout                                                                                                                                                                      |
-| `-a`, `--alias[=ALIAS]`              | print the evaluable shell alias to stdout; optional `ALIAS` overrides `TF_ALIAS`                                                                                                                          |
-| `--setup`                            | write the alias to the detected shell's configuration file (bash, zsh, fish, tcsh, PowerShell)                                                                                                            |
-| `--enable-experimental-instant-mode` | deprecated alias for `--capture-mode=instant` when generating an alias or setup line                                                                                                                      |
+| Option                               | Meaning                                                                                                     |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `-y`, `--yes`, `--yeah`, `--hard`    | execute the first suggestion without asking                                                                 |
+| `-r`, `--repeat`                     | re-run go-fuck if the corrected command fails                                                               |
+| `--force-command CMD`                | fix `CMD` instead of the previous command                                                                   |
+| `--output-from FILE`                 | read output from `FILE` (`-` for stdin) without re-running the original command; requires `--force-command` |
+| `--doctor`                           | diagnose the shell integration and settings; add `--json` for structured output                             |
+| `--list-rules`                       | list built-in rule names; add `--json` for priorities and flags                                             |
+| `--no-rerun`                         | never re-run the original command to collect output; use supplied output or a matching terminal log         |
+| `--capture-mode MODE`                | choose `auto`, `instant` or `rerun` capture policy                                                          |
+| `--preview`                          | show suggestions without re-running, prompting or applying a fix; supports `--json`                         |
+| `--explain`                          | explain capture, rules, side effects and execution order without re-running or applying a fix               |
+| `--json`                             | print suggestions without applying them; add `--no-rerun` to prevent re-running the original command        |
+| `-d`, `--debug`                      | print debug information to stderr                                                                           |
+| `-v`, `--version`                    | print a compact version line to stdout                                                                      |
+| `--version --verbose`                | include build, shell, executable path and environment details                                               |
+| `-h`, `--help`                       | print the full option list to stdout                                                                        |
+| `-a`, `--alias[=ALIAS]`              | print the evaluable shell alias; optional `ALIAS` overrides `TF_ALIAS`                                      |
+| `--setup`                            | write the alias to the detected shell's configuration file                                                  |
+| `--enable-experimental-instant-mode` | deprecated alias for `--capture-mode=instant` during alias generation or setup                              |
 
 Normal information from the information commands is written to stdout. Warnings, errors, debug
 messages and correction-flow diagnostics are written to stderr. Human-readable output uses the same
@@ -468,12 +468,13 @@ Do not cache the output of `go-fuck --alias`. It depends on the current shell st
 mode, so a cache keyed only by the executable timestamp can restore initialization generated for a
 different context. Evaluate the command directly in the profile instead.
 
-If `fuck -v` reports an unexpected version, or reports PowerShell inside WSL, another `go-fuck` binary is
-probably earlier in `PATH`. The pre-v2 module — `go install github.com/leafevans/go-fuck/cmd/go-fuck@latest`
-without the `/v2` suffix — installs the old 0.x/1.x series into `$GOPATH/bin`, and that binary can shadow the
-release one. `go-fuck --debug --version` prints the executable path (`Exe`) and the module that built the
-binary (`Module`); the v4 builds report `github.com/leafevans/go-fuck/v4`. Remove or rename the old
-binary, or put the v3 installation earlier in `PATH`. Inside WSL use the Linux binary
+If `fuck -v` reports an unexpected version, or `go-fuck --doctor` reports PowerShell inside WSL,
+another `go-fuck` binary is probably earlier in `PATH`. The unversioned module path —
+`go install github.com/leafevans/go-fuck/cmd/go-fuck@latest` without `/v4` — installs the old 0.x/1.x
+series into `$GOPATH/bin`, and that binary can shadow the release one. `go-fuck --version --verbose`
+prints the executable path (`Binary`) and the module that built the binary (`Module`); v4 builds
+report `github.com/leafevans/go-fuck/v4`. Remove or rename the old binary, or put the v4 installation
+earlier in `PATH`. Inside WSL use the Linux binary
 (`~/.local/bin/go-fuck`) instead of a Windows executable picked up from the interop `PATH`, and run
 `hash -r` (bash) or `rehash` (zsh) in a shell that was already open before the change.
 
@@ -507,7 +508,7 @@ Terminal capture reads the output of the previous command from a terminal log in
 it. It is implemented for **bash, zsh, and fish on Linux and macOS** and for **PowerShell on
 Windows**; other shells fall back to `rerun`.
 
-![instant mode reading the previous output from the terminal log](docs/example-instant-mode.gif)
+![instant mode reading the previous output from the terminal log](docs/assets/example-instant-mode.gif)
 
 `go-fuck --setup` enables `capture_mode: auto` for supported shells. The generated line records the
 selected mode explicitly:
@@ -668,8 +669,8 @@ In JSON mode go-fuck does not execute the corrected command, does not apply side
 not update the shell history; the caller decides what to do with the suggestions. The exit code is
 0 once the JSON was written, even when no rule matched and `suggestions` is empty.
 
-The JSON document is a stable machine readable contract. `schema_version` is `1` for the whole
-1.x, 2.x and 3.x series; it is only incremented for a breaking layout change, while new optional fields may be
+The JSON document is a stable machine readable contract. `schema_version` is `1` for the
+1.x through 4.x series; it is only incremented for a breaking layout change, while new optional fields may be
 added in minor releases. Consumers must ignore unknown fields and must not rely on the key order.
 The document is always written to stdout; diagnostics stay on stderr.
 
@@ -774,7 +775,7 @@ Adding a rule to the binary still follows the porting workflow:
 2. Create `internal/rules/<rule_name>.go` and `internal/rules/<rule_name>_test.go`, port the test
    cases from thefuck and register the rule from an `init` function.
 3. Run the checks described in [CONTRIBUTING.md](CONTRIBUTING.md).
-4. Regenerate the rule list in this file with `task rules-list`.
+4. Regenerate the [built-in rule reference](docs/rules.md) with `task rules-list`.
 
 JSON rules are the lightweight option for local and machine specific corrections; compiled-in rules
 are the right place for generally useful rules and for rules that need to inspect files or run
@@ -785,8 +786,8 @@ external commands.
 go-fuck is a reimplementation, not a drop-in replacement for every thefuck feature:
 
 - **Complete rule port plus extras.** All 169 rules of the reference implementation are ported,
-  plus 83 go-fuck specific rules; the list in [Rules](#rules) is authoritative. Porting conventions
-  are documented in [PORTING.md](PORTING.md).
+  with additional go-fuck specific rules listed in the [built-in rule reference](docs/rules.md).
+  Porting conventions are documented in [PORTING.md](PORTING.md).
 - **Terminal capture covers Linux, macOS and Windows.** It reads the previous command output from a
   terminal log instead of re-running the command: bash, zsh, and fish on Linux and macOS, PowerShell
   on Windows (ConPTY); other shells and platforms fall back to the regular alias.
@@ -804,14 +805,17 @@ go-fuck is a reimplementation, not a drop-in replacement for every thefuck featu
 
 ## Documentation
 
-| Document                                   | Purpose                                                       |
-| ------------------------------------------ | ------------------------------------------------------------- |
-| [Release notes](release-notes/README.md) | Published changes and older releases                          |
-| [UPGRADING.md](UPGRADING.md)               | Compatibility promises and migration notes                    |
-| [CONTRIBUTING.md](CONTRIBUTING.md)         | Development setup, tests and pull request requirements        |
-| [PORTING.md](PORTING.md)                   | Rule interface and conventions for porting rules from thefuck |
-| [packaging/README.md](packaging/README.md) | Homebrew, Scoop, AUR, release and local updater workflows     |
-| [SECURITY.md](SECURITY.md)                 | Vulnerability reporting and data handling                     |
+| Document                                         | Purpose                                                       |
+| ------------------------------------------------ | ------------------------------------------------------------- |
+| [Configuration reference](docs/configuration.md) | Settings file, environment variables and override order       |
+| [Built-in rules](docs/rules.md)                  | Bundled correction rules and how to list them                 |
+| [Release notes](release-notes/README.md)         | Published changes and older releases                          |
+| [UPGRADING.md](UPGRADING.md)                     | Compatibility promises and migration notes                    |
+| [CONTRIBUTING.md](CONTRIBUTING.md)               | Development setup, tests and pull request requirements        |
+| [PORTING.md](PORTING.md)                         | Rule interface and conventions for porting rules from thefuck |
+| [packaging/README.md](packaging/README.md)       | Homebrew, Scoop, AUR, release and local updater workflows     |
+| [Scripts guide](scripts/README.md)               | User-facing shims, updaters and maintenance scripts           |
+| [SECURITY.md](SECURITY.md)                       | Vulnerability reporting and data handling                     |
 
 ## Contributing
 
