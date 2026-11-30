@@ -3,11 +3,9 @@
 package types
 
 import (
-	"errors"
 	"fmt"
 	"io"
 	"os"
-	"strings"
 	"sync"
 	"time"
 
@@ -16,9 +14,6 @@ import (
 	"github.com/leafevans/go-fuck/v4/internal/logs"
 	"github.com/leafevans/go-fuck/v4/internal/shells"
 )
-
-// ErrEmptyCommand is returned when an empty command is passed to go-fuck.
-var ErrEmptyCommand = errors.New("empty command")
 
 // stdout is the writer used by CorrectedCommand.Run. It is replaceable in
 // tests.
@@ -65,43 +60,14 @@ func NewCommandWithoutOutput(script string) *Command {
 	return &Command{Script: script, captureSource: capture.SourceNone}
 }
 
-// FromRawScript creates a command from the command line arguments that were
-// passed to go-fuck.
-func FromRawScript(raw []string, allowRerun bool) (*Command, error) {
-	script := FormatRawScript(raw)
-	if script == "" {
-		return nil, ErrEmptyCommand
-	}
-
-	expanded := shells.Current().FromShell(script)
-	result := capture.Capture(capture.Request{
-		Script:     script,
-		Expanded:   expanded,
-		AllowRerun: allowRerun,
-		Mode:       capture.Mode(conf.Current().CaptureMode),
-	})
+// NewCapturedCommand combines an expanded script with an existing capture result.
+func NewCapturedCommand(script string, result capture.Result) *Command {
 	return &Command{
-		Script:         expanded,
+		Script:         script,
 		Output:         result.Output,
 		captureSource:  result.Source,
 		captureElapsed: result.Duration,
-	}, nil
-}
-
-// FromScriptAndOutput creates a command from the command line arguments of
-// go-fuck and the output that the caller captured. It does not re-run the
-// command, so it is used when the output is already available.
-func FromScriptAndOutput(raw []string, commandOutput string) (*Command, error) {
-	script := FormatRawScript(raw)
-	if script == "" {
-		return nil, ErrEmptyCommand
 	}
-	return NewCommand(shells.Current().FromShell(script), commandOutput), nil
-}
-
-// FormatRawScript joins the raw command line parts into a single command.
-func FormatRawScript(raw []string) string {
-	return strings.TrimLeft(strings.Join(raw, " "), " ")
 }
 
 // HasOutput reports whether the command output was captured.
