@@ -5,6 +5,7 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"time"
 
 	"errors"
 
@@ -120,37 +121,11 @@ func TestCommandUpdate(t *testing.T) {
 	}
 }
 
-func TestFromRawScriptEmpty(t *testing.T) {
-	resetTypesState(t)
-
-	for _, raw := range [][]string{{}, {""}, {"", ""}, {"   "}} {
-		if _, err := FromRawScript(raw, true); err != ErrEmptyCommand {
-			t.Errorf("FromRawScript(%q) error = %v, want ErrEmptyCommand", raw, err)
-		}
-	}
-}
-
-func TestFromRawScript(t *testing.T) {
-	resetTypesState(t)
-
-	command, err := FromRawScript([]string{"echo", "hello"}, true)
-	if err != nil {
-		t.Fatalf("FromRawScript() error = %v", err)
-	}
-	if command.Script != "echo hello" {
-		t.Fatalf("Script = %q, want %q", command.Script, "echo hello")
-	}
-	if !command.HasOutput() {
-		t.Fatal("echo output was not captured")
-	}
-	if !strings.Contains(command.Output, "hello") {
-		t.Fatalf("Output = %q, want it to contain %q", command.Output, "hello")
-	}
-}
-
-func TestFormatRawScript(t *testing.T) {
-	if got := FormatRawScript([]string{" ls", "-la"}); got != "ls -la" {
-		t.Fatalf("FormatRawScript() = %q, want %q", got, "ls -la")
+func TestNewCapturedCommand(t *testing.T) {
+	result := capture.Result{Output: "hello\n", Source: capture.SourceRerun, Duration: time.Millisecond}
+	command := NewCapturedCommand("echo hello", result)
+	if command.Script != "echo hello" || command.Output != result.Output || !command.HasOutput() || command.CaptureSource() != result.Source || command.CaptureDuration() != result.Duration {
+		t.Fatalf("capture metadata not retained: %+v", command)
 	}
 }
 
@@ -334,26 +309,6 @@ func TestCorrectedCommandRunSideEffectAndHistory(t *testing.T) {
 	}
 	if len(shell.recorded) != 1 || shell.recorded[0] != "ls -la" {
 		t.Fatalf("unexpected history: %q", shell.recorded)
-	}
-}
-
-// TestFromScriptAndOutput checks that a caller supplied output is used as is
-// instead of re-running the command.
-func TestFromScriptAndOutput(t *testing.T) {
-	resetTypesState(t)
-
-	command, err := FromScriptAndOutput([]string{"git", "push"}, "fatal: no upstream branch\n")
-	if err != nil {
-		t.Fatalf("FromScriptAndOutput() error = %v", err)
-	}
-	if command.Script != "git push" || command.Output != "fatal: no upstream branch\n" || !command.HasOutput() {
-		t.Fatalf("unexpected command: %+v", command)
-	}
-
-	for _, raw := range [][]string{{}, {""}, {"", ""}, {"   "}} {
-		if _, err := FromScriptAndOutput(raw, "output"); err != ErrEmptyCommand {
-			t.Errorf("FromScriptAndOutput(%q) error = %v, want ErrEmptyCommand", raw, err)
-		}
 	}
 }
 
