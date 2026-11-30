@@ -36,6 +36,14 @@ func TestRuleGitUnknownOption(t *testing.T) {
 	assertNewCommands(t, rule, "git push --set-upstrem origin main", "error: unknown option `set-upstrem'",
 		nil)
 
+	t.Run("preserves negation", func(t *testing.T) {
+		const output = "error: unknown option `no-porcelan'\nusage: git status [<options>]\n    --[no-]porcelain[=<version>]\n"
+		const script = "git status --no-porcelan -- --no-porcelan"
+		assertMatch(t, rule, script, output)
+		assertNewCommands(t, rule, script, output, []string{"git status --no-porcelain -- --no-porcelan"})
+		assertNewCommands(t, rule, script, "error: unknown option `no-porcelan'\nusage: git status [<options>]\n    --porcelain\n", nil)
+	})
+
 	t.Run("preserves a path named like the rejected option", func(t *testing.T) {
 		const output = "error: unknown option `brnach'\nusage: git status [<options>] [--] [<pathspec>...]\n    -b, --[no-]branch     show branch information\n"
 		const script = "git status --brnach -- --brnach"
