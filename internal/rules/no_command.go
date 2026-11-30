@@ -68,8 +68,12 @@ func noCommandCandidates(command *types.Command, executable string) []string {
 	if runtime.GOOS != "windows" || !powerShellChineseCommandNotFound(command.Output, executable) {
 		return names
 	}
-	extensions := strings.Split(strings.ToLower(os.Getenv("PATHEXT")), ";")
-	if os.Getenv("PATHEXT") == "" {
+	return noCommandWindowsCandidates(names, os.Getenv("PATHEXT"))
+}
+
+func noCommandWindowsCandidates(names []string, pathExt string) []string {
+	extensions := strings.Split(strings.ToLower(pathExt), ";")
+	if pathExt == "" {
 		extensions = []string{".com", ".exe", ".bat", ".cmd"}
 	}
 	var candidates []string

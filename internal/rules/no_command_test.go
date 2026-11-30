@@ -2,6 +2,7 @@ package rules
 
 import (
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/leafevans/go-fuck/v4/internal/types"
@@ -73,6 +74,15 @@ func TestRuleNoCommand(t *testing.T) {
 			}
 		}
 		assertNotMatch(t, rule, testCase.script, testCase.output)
+	}
+}
+
+func TestNoCommandWindowsCandidates(t *testing.T) {
+	names := []string{"go.mod", "go.exe", "GO.CMD", "git.EXE", "goo;foo.exe", "tool.VBS", "tool.CPL"}
+	for _, tc := range []struct{ pathExt, want string }{{"", "go,git"}, {".EXE;.VBS", "go,git,tool"}} {
+		if got := strings.Join(noCommandWindowsCandidates(names, tc.pathExt), ","); got != tc.want {
+			t.Errorf("PATHEXT %q: got %q, want %q", tc.pathExt, got, tc.want)
+		}
 	}
 }
 
