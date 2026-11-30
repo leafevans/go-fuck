@@ -322,6 +322,7 @@ var registryGuardHelperFiles = map[string]bool{
 	"rule_corpus_test.go":            true,
 	"lazy_regexp_test.go":            true,
 	"cobra_suggestions.go":           true,
+	"frozen_lockfile.go":             true,
 	"dart_suggestions.go":            true,
 	"powershell_suggestions.go":      true,
 	"powershell_suggestions_test.go": true,
