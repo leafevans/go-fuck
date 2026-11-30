@@ -197,7 +197,7 @@ func formula(r *release) string {
 		r.url("linux", "arm64"), r.hashes["linux_arm64"],
 		r.url("linux", "amd64"), r.hashes["linux_amd64"])
 	b.WriteString("  end\n\n")
-	b.WriteString("  def install\n    bin.install \"go-fuck\"\n  end\n\n")
+	b.WriteString("  def install\n    bin.install \"go-fuck\"\n    doc.install \"THIRD_PARTY_NOTICES.md\"\n  end\n\n")
 	b.WriteString("  test do\n    assert_match \"go-fuck #{version}\", shell_output(\"#{bin}/go-fuck --version\")\n  end\n")
 	b.WriteString("end\n")
 	return b.String()
@@ -269,6 +269,7 @@ package() {
   cd "$pkgname-$pkgver"
   install -Dm755 go-fuck "$pkgdir/usr/bin/go-fuck"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 THIRD_PARTY_NOTICES.md "$pkgdir/usr/share/licenses/$pkgname/THIRD_PARTY_NOTICES.md"
   install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
 }
 `

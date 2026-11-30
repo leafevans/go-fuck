@@ -1,7 +1,17 @@
-# Keep the GitHub Actions used by CI, fuzzing and the release workflow up to
-# date. The project itself has no module dependencies.
+# Keep CI actions and Go runtime/test dependencies up to date.
+# The separately pinned benchstat Taskfile tool is reviewed manually.
 version: 2
 updates:
+  - package-ecosystem: "gomod"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      terminal:
+        patterns:
+          - "github.com/creack/pty"
+          - "github.com/rivo/uniseg"
+          - "golang.org/x/*"
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

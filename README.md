@@ -79,13 +79,13 @@ and [the upgrade guide](UPGRADING.md) for compatibility and migration notes.
 ## Why Go
 
 - **One static binary.** A single `go-fuck` executable (or `go-fuck.exe` on Windows) contains
-  everything. No interpreter, no packages and no runtime dependencies.
+  everything needed at runtime. No interpreter or separately installed Go modules.
 - **Fast startup.** A native Go binary starts in milliseconds, without importing an interpreter and
   its modules.
 - **Cross-platform by default.** The same source builds for Linux, macOS and Windows on amd64 and
   arm64, and CI builds and tests all three systems.
-- **Small, dependency-free codebase.** Standard library only, formatted with `gofmt` and organized
-  so a new rule is one file plus one test file.
+- **Small, focused codebase.** Mostly standard library, with a few pure-Go libraries for terminal
+  handling. Formatted with `gofmt` and organized so a new rule is one file plus one test file.
 
 ### Benchmarks
 
@@ -842,7 +842,8 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/) (`fe
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). Third-party terminal libraries and their license notices are listed
+in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Acknowledgements
 
