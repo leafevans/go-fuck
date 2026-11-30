@@ -55,10 +55,15 @@ limited to intentional behavior.
 
 ## How go-fuck handles data
 
-- The default mode re-runs the failed command to capture its output and merges
-  the configured `env` overrides (see the README) into its environment.
-- Instant mode reads the output from the terminal log written by the shell
-  logger instead of re-running the command.
+- The default `auto` capture mode first reads the output from the terminal log written by
+  the shell logger. If no matching output is available, it falls back to re-running the
+  failed command, which can repeat side effects. Re-runs merge the configured
+  [`env` overrides](docs/configuration.md#settings-keys) into the command environment.
+- `instant` capture mode never re-runs the failed command; `rerun` mode explicitly
+  collects output by re-running it. Use `--preview`, `--explain` or `--no-rerun` to
+  prevent fallback re-runs.
+- Terminal logs may contain sensitive command output. Treat them, captured output
+  and diagnostic reports as sensitive when sharing them.
 - Debug output (`--debug`) and the rule failure messages go to standard error and
   may contain the captured output.
 - The binary is built from the tagged source by GoReleaser with the Go standard

@@ -15,7 +15,7 @@ Starting with **1.0.0**:
   as before. The precedence stays: built-in defaults < `settings.json` < environment < command line
   flags.
 - **JSON output.** `--json` is a stable machine readable contract. `schema_version` is `1` for
-  the whole 1.x, 2.x and 3.x series. The fields `command`, `output`, `output_truncated` and
+  the 1.x through 4.x series. The fields `command`, `output`, `output_truncated` and
   `suggestions[].command`, `suggestions[].priority`, `suggestions[].side_effect` keep their
   meaning. New optional fields may be added in minor releases; consumers must ignore unknown fields.
   The document is written to stdout and diagnostics stay on stderr.

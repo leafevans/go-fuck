@@ -88,11 +88,12 @@ go run ./tools/gen-rule-list
 | `Formula/`           | Homebrew formula (`go-fuck.rb`)                                     |
 | `bucket/`            | Scoop manifest (`go-fuck.json`)                                     |
 | `benchmarks/`        | allocation baseline (`baseline.txt`) and candidate benchmark notes  |
-| `docs/`              | rule reference and demo GIFs                                 |
+| `docs/`              | configuration and built-in rule references                          |
+| `docs/assets/`       | demo GIFs used by the README                                        |
 | `release-notes/`     | per-release notes named after the published tag                     |
 | `.github/workflows/` | CI and release workflows                                            |
 | `PORTING.md`         | how the rules are ported from thefuck                               |
-| `README.md`          | project overview and user documentation                      |
+| `README.md`          | project overview and user documentation                             |
 
 ## Code style
 
