@@ -67,6 +67,42 @@ func TestGetRulesDefaultAndOptIn(t *testing.T) {
 	}
 }
 
+func TestWalkEnabledRulesLargeList(t *testing.T) {
+	resetCorrectorState(t)
+	var probes []string
+	probed := func(name string, enabled bool) *types.Rule {
+		return &types.Rule{Name: name, DefaultProbe: func() bool {
+			probes = append(probes, name)
+			return enabled
+		}}
+	}
+	defaults := probed("default", true)
+	optIn := probed("opt_in", false)
+	excluded := probed("excluded", true)
+	disabled := probed("disabled", false)
+	all := []*types.Rule{defaults, optIn, excluded, disabled}
+	listed := make([]string, 32)
+	for i := range listed {
+		listed[i] = "unknown"
+	}
+	listed[0], listed[1], listed[2] = optIn.Name, excluded.Name, optIn.Name
+	settings := &conf.Settings{Rules: listed, ExcludeRules: []string{excluded.Name}}
+	for _, useDefaults := range []bool{false, true} {
+		var got []*types.Rule
+		want := []*types.Rule{optIn}
+		var wantProbes []string
+		if useDefaults {
+			settings.Rules[len(listed)-1] = consts.AllEnabled
+			want = []*types.Rule{defaults, optIn}
+			wantProbes = []string{defaults.Name, disabled.Name}
+		}
+		walkEnabledRules(settings, all, func(rule *types.Rule) { got = append(got, rule) })
+		if !slices.Equal(got, want) || !slices.Equal(probes, wantProbes) {
+			t.Fatalf("defaults=%t: selected %v and probed %q; want %v and %q", useDefaults, got, probes, want, wantProbes)
+		}
+	}
+}
+
 func TestGetRulesPriorityOverride(t *testing.T) {
 	resetCorrectorState(t)
 	conf.Current().Rules = []string{"quotation_marks", "git_push"}
