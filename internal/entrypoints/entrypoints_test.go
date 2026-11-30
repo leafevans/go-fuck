@@ -99,11 +99,8 @@ func TestMainVersion(t *testing.T) {
 	if stderr != "" {
 		t.Fatalf("version stderr = %q, want empty", stderr)
 	}
-	if !strings.Contains(stdout, "go-fuck") || !strings.Contains(stdout, "using Go") {
-		t.Fatalf("version output = %q", stdout)
-	}
-	if !strings.Contains(stdout, "Bash") {
-		t.Fatalf("version output does not contain the detected shell: %q", stdout)
+	if got, want := stdout, "go-fuck "+consts.Version+"\n"; got != want {
+		t.Fatalf("version output = %q, want %q", got, want)
 	}
 }
 

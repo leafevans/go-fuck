@@ -67,6 +67,7 @@ func TestWslFallbackInstaller(t *testing.T) {
 		t.Skip("the extracted installer runs in the Linux WSL environment")
 	}
 	versionScript := []byte("#!/bin/sh\nprintf 'go-fuck " + fixtureVersion + " using Go test\\n'\n")
+	compactVersionScript := []byte("#!/bin/sh\nprintf 'go-fuck " + fixtureVersion + "\\n'\n")
 	wrongVersionScript := []byte("#!/bin/sh\nprintf 'go-fuck 1.2.3 using Go test\\n'\n")
 
 	for _, tc := range []struct {
@@ -79,6 +80,7 @@ func TestWslFallbackInstaller(t *testing.T) {
 		wantError string
 	}{
 		{name: "success", body: versionScript},
+		{name: "compact-version", body: compactVersionScript},
 		{name: "checksum-mismatch", body: versionScript, hash: strings.Repeat("0", 64), wantError: "FAILED"},
 		{name: "corrupt-archive", body: versionScript, archive: []byte("not an archive"), wantError: "tar"},
 		{name: "wrong-version", body: wrongVersionScript, wantError: "unexpected version"},
@@ -129,8 +131,8 @@ func TestWslFallbackInstaller(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if tc.name == "success" {
-				if !bytes.Equal(installed, versionScript) {
+			if tc.name == "success" || tc.name == "compact-version" {
+				if !bytes.Equal(installed, tc.body) {
 					t.Fatalf("installed binary = %q, want the release binary", installed)
 				}
 			} else if string(installed) != "old binary" {

@@ -1,7 +1,6 @@
 package entrypoints
 
 import (
-	"fmt"
 	"io"
 	"os"
 	"runtime"
@@ -15,36 +14,28 @@ import (
 	"github.com/leafevans/go-fuck/v4/internal/utils"
 )
 
-// printVersion writes the version summary, or a themed banner on a terminal.
+// printVersion writes the version summary.
 func printVersion(verbose bool) {
 	printVersionTo(os.Stdout, verbose)
 }
 
 // printVersionTo writes the version summary to w.
 func printVersionTo(w io.Writer, verbose bool) {
-	if !logs.IsTerminal(w) {
-		shell := shells.Current()
-		name := shell.FriendlyName()
-		if verbose {
-			name = shell.Info()
-		}
-		fmt.Fprint(w, logs.VersionLine(consts.Version, runtime.Version(), name))
-		return
+	info := logs.VersionInfo{Version: consts.Version}
+	if verbose {
+		info = versionInfo()
 	}
-	logs.PrintVersion(w, versionInfo(verbose), verbose)
+	logs.PrintVersion(w, info, verbose)
 }
 
-// versionInfo collects only the fields displayed by the terminal banner.
-func versionInfo(verbose bool) logs.VersionInfo {
+// versionInfo collects the optional build and environment details.
+func versionInfo() logs.VersionInfo {
 	info := logs.VersionInfo{
 		Version:   consts.Version,
 		GoVersion: runtime.Version(),
 		Shell:     shells.Current().Info(),
 		Platform:  runtime.GOOS + "/" + runtime.GOARCH,
 		Rules:     rules.Count(),
-	}
-	if !verbose {
-		return info
 	}
 	instantState := "not supported on this platform"
 	if instant.Supported() {

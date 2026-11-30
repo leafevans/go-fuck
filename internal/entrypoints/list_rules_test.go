@@ -16,7 +16,7 @@ func TestPrintTextRulesTerminalLayout(t *testing.T) {
 
 	var terminal bytes.Buffer
 	printTextRules(&terminal, all, true)
-	for _, want := range []string{"go-fuck rules", "INFO", "2 built-in rules", "  git_push", "  git_status"} {
+	for _, want := range []string{"go-fuck rules (2)", "  git_push", "  git_status"} {
 		if !strings.Contains(terminal.String(), want) {
 			t.Fatalf("terminal output %q does not contain %q", terminal.String(), want)
 		}

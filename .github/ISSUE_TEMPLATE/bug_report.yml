@@ -21,7 +21,7 @@ body:
     attributes:
       label: go-fuck version
       description: "The output of `go-fuck --version`."
-      placeholder: go-fuck 1.8.0 using Go go1.27.3 and PowerShell
+      placeholder: go-fuck 4.3.5
     validations:
       required: true
   - type: input

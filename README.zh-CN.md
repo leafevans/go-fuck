@@ -5,12 +5,9 @@
 [thefuck](https://github.com/nvbn/thefuck) 的高性能 Go 重写版。go-fuck 会根据上一条失败命令及其
 终端输出给出修正建议；确认后，由 shell 函数执行选中的正确命令。
 
-**项目状态：** go-fuck 自 **3.0.0** 起进入稳定阶段。设置文件和 `--json` 输出受兼容性承诺保护，
-详见 [UPGRADING.md](UPGRADING.md)。
+[快速安装](#快速安装) · [初始化 Shell](#初始化-shell) · [基本用法](#基本用法) · [终端捕获](#终端捕获策略)
 
-> 本页是中文快速上手与实践指南。英文 [README.md](README.md) 是完整、权威的用户文档，包含全部
-> 设置项、JSON 契约和自动生成的完整内置规则列表。为避免两份内容长期不一致，本页不复制这些
-> 大段参考表。
+完整设置项、JSON 格式和内置规则见[英文参考](README.md)；兼容性约定见[升级指南](UPGRADING.md)。
 
 ```console
 $ git push
@@ -59,7 +56,8 @@ setup 会列出冲突文件、保持所有文件不变并以状态码 1 退出�
 - Linux / macOS 上的 bash、zsh
 - Windows 上的 PowerShell，使用 ConPTY，需要 Windows 10 1809 或更高版本
 
-其他 shell 会自动回退到 `rerun`，也就是在受控超时内重新执行失败命令以取得输出。
+终端输出不可用时，`auto` 可能重新执行失败命令来采集输出。如果原命令不能安全重跑，
+请用 `fuck --preview` 查看建议：它既不重跑原命令，也不执行修正。
 
 ## 基本用法
 
@@ -80,7 +78,7 @@ fuck
 | `fuck --json`       | 输出结构化 JSON，适合编辑器、脚本和 AI 工具调用            |
 | `fuck --doctor`     | 检查 shell、alias、设置文件、历史记录和可选集成            |
 | `fuck --list-rules` | 列出可用于 `rules`、`exclude_rules` 和 `priority` 的规则名 |
-| `fuck -v`           | 显示版本和构建信息                                         |
+| `go-fuck --version` | 显示版本；加 `--verbose` 查看编译和环境信息                |
 | `fuck -h`           | 显示完整帮助                                               |
 | `fuck -a`           | 输出可由 shell 直接求值的 alias 定义                       |
 

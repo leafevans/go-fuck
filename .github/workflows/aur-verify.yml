@@ -83,5 +83,6 @@ jobs:
           printf 'Installed %s\n' "$installed"
           version_output=$(/usr/bin/go-fuck --version 2>&1)
           printf '%s\n' "$version_output"
-          [[ $version_output == "go-fuck ${EXPECTED_VERSION%-*} using Go "* ]] ||
+          expected_cli="go-fuck ${EXPECTED_VERSION%-*}"
+          [[ $version_output == "$expected_cli" || $version_output == "$expected_cli using Go "* ]] ||
             fail "Unexpected CLI version: $version_output"

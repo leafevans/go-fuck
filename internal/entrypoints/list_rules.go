@@ -69,10 +69,7 @@ func listRules(args *argumentparser.Args) int {
 func printTextRules(w io.Writer, all []*types.Rule, terminal bool) {
 	renderer := logs.NewRenderer(w)
 	if terminal {
-		fmt.Fprintln(w, renderer.Title("rules"))
-		fmt.Fprintln(w)
-		fmt.Fprintln(w, renderer.Diagnostic(logs.StatusInfo, fmt.Sprintf("%d built-in rules", len(all))))
-		fmt.Fprintln(w)
+		fmt.Fprintln(w, renderer.Title("rules")+renderer.Muted(fmt.Sprintf(" (%d)", len(all))))
 	}
 	for _, rule := range all {
 		if terminal {
