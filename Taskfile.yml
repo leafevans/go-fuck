@@ -131,11 +131,11 @@ tasks:
       - '{{.GO}} test ./packaging -count=1'
 
   rules-list:
-    desc: Regenerate the rule list in README.md
+    desc: Regenerate the rule list in docs/rules.md
     cmds:
       - '{{.GO}} run ./tools/gen-rule-list'
 
   rules-list-check:
-    desc: Fail when the README.md rule list is out of date
+    desc: Fail when the docs/rules.md rule list is out of date
     cmds:
       - '{{.GO}} run ./tools/gen-rule-list -check'

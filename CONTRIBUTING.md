@@ -45,8 +45,8 @@ go test ./... -count=1
 | `task clean`             | remove built binaries, coverage, benchmark and GoReleaser artifacts        |
 | `task packaging`         | regenerate Homebrew/Scoop manifests for `VERSION` from `CHECKSUMS`         |
 | `task packaging-check`   | validate that the committed distribution manifests are consistent          |
-| `task rules-list`        | regenerate the rule list in `README.md`                                    |
-| `task rules-list-check`  | fail when the `README.md` rule list is out of date                         |
+| `task rules-list`        | regenerate the rule list in `docs/rules.md`                                    |
+| `task rules-list-check`  | fail when the `docs/rules.md` rule list is out of date                         |
 
 The same fuzz targets also run daily in CI, in the `Fuzz` workflow. The test suite also guards the
 allocation count of the rule-matching hot path, and CI publishes benchmark results as a build artifact.
@@ -88,11 +88,11 @@ go run ./tools/gen-rule-list
 | `Formula/`           | Homebrew formula (`go-fuck.rb`)                                     |
 | `bucket/`            | Scoop manifest (`go-fuck.json`)                                     |
 | `benchmarks/`        | allocation baseline (`baseline.txt`) and candidate benchmark notes  |
-| `docs/`              | demo GIFs referenced by `README.md`                                 |
+| `docs/`              | rule reference and demo GIFs                                 |
 | `release-notes/`     | per-release notes named after the published tag                     |
 | `.github/workflows/` | CI and release workflows                                            |
 | `PORTING.md`         | how the rules are ported from thefuck                               |
-| `README.md`          | user documentation; the rule list is generated                      |
+| `README.md`          | project overview and user documentation                      |
 
 ## Code style
 
@@ -132,7 +132,7 @@ the test helpers, is [PORTING.md](PORTING.md). The short version:
    local checkout of upstream thefuck (`tests/rules/test_<rule_name>.py`).
 4. Run `go test ./internal/rules -run 'TestRule' -count=1`, `go build ./...` and
    `go vet ./...`.
-5. Regenerate the rule list with `task rules-list` and commit the `README.md` change.
+5. Regenerate the rule list with `task rules-list` and commit the `docs/rules.md` change.
 6. Do not edit files shared by several rules (`registry.go`, `testhelpers_test.go`) unless the
    change applies to every rule.
 7. Reuse the shared helpers instead of copying parsing code: `cobra_suggestions.go` for Cobra's
@@ -222,6 +222,8 @@ chore(ci): test on Go 1.27 and stable
 - [ ] CI is green on Linux, macOS and Windows.
 
 ## Release and versioning
+
+See the [release notes index](release-notes/README.md) for older releases.
 
 Releases are cut by pushing a `vX.Y.Z` tag; the Release workflow runs GoReleaser, and the
 distribution manifests are regenerated from the release checksums afterwards (see
