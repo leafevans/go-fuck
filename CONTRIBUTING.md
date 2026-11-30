@@ -144,6 +144,8 @@ the test helpers, is [PORTING.md](PORTING.md). The short version:
 
 ## Testing
 
+See the [script index](scripts/README.md) for user-facing commands, release helpers and test scripts.
+
 - Run the full suite with `go test ./... -count=1`.
 - `go test ./scripts -count=1` runs offline updater tests with mocked downloads
   and WSL calls, covering retries, checksum failures, rollback and cleanup.
