@@ -59,10 +59,30 @@ func walkEnabledRules(settings *conf.Settings, all []*types.Rule, visit func(*ty
 	for _, name := range settings.ExcludeRules {
 		excluded[name] = struct{}{}
 	}
-	defaults := slices.Contains(settings.Rules, consts.AllEnabled)
+	// Small lists are cheaper to scan and avoid allocating a lookup table.
+	const indexedRuleThreshold = 16
+	var listedNames map[string]struct{}
+	defaults := false
+	if len(settings.Rules) > indexedRuleThreshold {
+		listedNames = make(map[string]struct{}, len(settings.Rules))
+		for _, name := range settings.Rules {
+			listedNames[name] = struct{}{}
+		}
+		_, defaults = listedNames[consts.AllEnabled]
+	} else {
+		defaults = slices.Contains(settings.Rules, consts.AllEnabled)
+	}
 	for _, rule := range all {
 		_, skip := excluded[rule.Name]
-		switch rules.ConfiguredEnablement(rule, skip, !skip && slices.Contains(settings.Rules, rule.Name), defaults) {
+		var listed bool
+		if !skip {
+			if listedNames != nil {
+				_, listed = listedNames[rule.Name]
+			} else {
+				listed = slices.Contains(settings.Rules, rule.Name)
+			}
+		}
+		switch rules.ConfiguredEnablement(rule, skip, listed, defaults) {
 		case rules.Excluded:
 			logs.Debug("Ignoring excluded rule: %s", rule.Name)
 		case rules.Enabled:

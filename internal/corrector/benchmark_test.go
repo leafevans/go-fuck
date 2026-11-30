@@ -1,6 +1,7 @@
 package corrector
 
 import (
+	"fmt"
 	"strconv"
 	"testing"
 
@@ -104,6 +105,27 @@ func BenchmarkGetCorrectedCommands(b *testing.B) {
 	b.ResetTimer()
 	for b.Loop() {
 		GetCorrectedCommands(command)
+	}
+}
+
+// BenchmarkWalkExplicitRules isolates selection from rule matching and PATH probes.
+func BenchmarkWalkExplicitRules(b *testing.B) {
+	all := make([]*types.Rule, 258)
+	for i := range all {
+		all[i] = &types.Rule{Name: fmt.Sprintf("rule_%03d", i)}
+	}
+	for _, n := range []int{1, 8, 16, 32, 64, 128, 258} {
+		b.Run(strconv.Itoa(n), func(b *testing.B) {
+			settings := &conf.Settings{Rules: make([]string, n)}
+			for i := range n {
+				settings.Rules[i] = all[len(all)-1-i].Name
+			}
+			noop := func(*types.Rule) {}
+			b.ReportAllocs()
+			for b.Loop() {
+				walkEnabledRules(settings, all, noop)
+			}
+		})
 	}
 }
 
