@@ -11,7 +11,17 @@ the project, which checks CI runs and the conventions used in the repository.
 - [golangci-lint](https://golangci-lint.run/) v2 for `task lint` (CI installs it automatically).
 - `git` and a GitHub account for opening pull requests.
 
-The project uses the Go standard library only, so no module downloads are needed to build or test it.
+The project primarily uses the standard library, with focused pure-Go terminal dependencies:
+`golang.org/x/term` for raw terminal modes, `github.com/creack/pty` for Unix PTYs,
+`golang.org/x/sys` for platform APIs and `github.com/rivo/uniseg` for Unicode grapheme
+segmentation and display width in the Windows log renderer.
+Go downloads the pinned modules automatically when building
+or testing; run `go mod download` beforehand for offline work. Release binaries do not require Go,
+cgo or separately installed modules. `github.com/google/go-cmp/cmp` is used only by tests for
+readable structured diffs; it is not linked into the release executable. The optional
+`task bench-compare` command runs a separately version-pinned `benchstat` tool and may need an
+additional download; it is not a runtime dependency or part of the application module graph.
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Getting started
 
@@ -24,29 +34,30 @@ go test ./... -count=1
 
 ## Task targets
 
-| Target                   | Description                                                                |
-| ------------------------ | -------------------------------------------------------------------------- |
-| `task`                   | print the list of tasks                                                    |
-| `task build`             | build `go-fuck` (`go-fuck.exe` on Windows)                                 |
-| `task test`              | run the test suite                                                         |
-| `task test-race`         | run the test suite with the race detector (needs a C compiler)             |
-| `task cover`             | run the test suite with coverage and print the total                       |
-| `task bench`             | run the benchmarks (`go test ./internal/... -run '^$' -bench . -benchmem`) |
-| `task bench-guard`       | compare benchmark allocations with `benchmarks/baseline.txt`               |
-| `task fuzz`              | run each native fuzz target for 20s as a local smoke test                  |
-| `task vet`               | run `go vet`                                                               |
-| `task fmt`               | format all Go files with `gofmt -s -w`                                     |
-| `task fmt-check`         | fail when a Go file is not formatted                                       |
-| `task lint`              | run `golangci-lint` with `.golangci.yml`                                   |
-| `task vuln`              | run `govulncheck` against the package call graph                           |
-| `task gosec`             | run the audited G115 security-analysis gate                               |
-| `task gosec-audit`       | write a full gosec report to `gosec.json` for manual review                |
-| `task install`           | run `go install ./cmd/go-fuck`                                             |
-| `task clean`             | remove built binaries, coverage, benchmark and GoReleaser artifacts        |
-| `task packaging`         | regenerate Homebrew/Scoop manifests for `VERSION` from `CHECKSUMS`         |
-| `task packaging-check`   | validate that the committed distribution manifests are consistent          |
-| `task rules-list`        | regenerate the rule list in `docs/rules.md`                                    |
-| `task rules-list-check`  | fail when the `docs/rules.md` rule list is out of date                         |
+| Target                                            | Description                                                                |
+| ------------------------------------------------- | -------------------------------------------------------------------------- |
+| `task`                                            | print the list of tasks                                                    |
+| `task build`                                      | build `go-fuck` (`go-fuck.exe` on Windows)                                 |
+| `task test`                                       | run the test suite                                                         |
+| `task test-race`                                  | run the test suite with the race detector (needs a C compiler)             |
+| `task cover`                                      | run the test suite with coverage and print the total                       |
+| `task bench`                                      | run the benchmarks (`go test ./internal/... -run '^$' -bench . -benchmem`) |
+| `task bench-compare BEFORE=old.txt AFTER=new.txt` | compare repeated benchmark samples with the pinned `benchstat` tool        |
+| `task bench-guard`                                | compare benchmark allocations with `benchmarks/baseline.txt`               |
+| `task fuzz`                                       | run each native fuzz target for 20s as a local smoke test                  |
+| `task vet`                                        | run `go vet`                                                               |
+| `task fmt`                                        | format all Go files with `gofmt -s -w`                                     |
+| `task fmt-check`                                  | fail when a Go file is not formatted                                       |
+| `task lint`                                       | run `golangci-lint` with `.golangci.yml`                                   |
+| `task vuln`                                       | run `govulncheck` against the package call graph                           |
+| `task gosec`                                      | run the audited G115 security-analysis gate                                |
+| `task gosec-audit`                                | write a full gosec report to `gosec.json` for manual review                |
+| `task install`                                    | run `go install ./cmd/go-fuck`                                             |
+| `task clean`                                      | remove built binaries, coverage, benchmark and GoReleaser artifacts        |
+| `task packaging`                                  | regenerate Homebrew/Scoop manifests for `VERSION` from `CHECKSUMS`         |
+| `task packaging-check`                            | validate that the committed distribution manifests are consistent          |
+| `task rules-list`                                 | regenerate the rule list in `docs/rules.md`                                |
+| `task rules-list-check`                           | fail when the `docs/rules.md` rule list is out of date                     |
 
 The same fuzz targets also run daily in CI, in the `Fuzz` workflow. The test suite also guards the
 allocation count of the rule-matching hot path, and CI publishes benchmark results as a build artifact.
@@ -60,7 +71,13 @@ go test ./internal/... -run '^$' -bench . -benchmem -count=1 > benchmark.txt
 go run ./tools/benchguard -bench benchmark.txt -baseline benchmarks/baseline.txt -update
 ```
 
-The tasks avoid POSIX-only commands so that they work on Windows as well: small helper programs in
+For statistical timing comparisons, collect repeated runs on the same host and toolchain and
+use `task bench-compare BEFORE=old.txt AFTER=new.txt`; see
+[the benchmark guide](benchmarks/README.md#comparing-repeated-benchmarks). This complements,
+rather than replaces, the allocation gate. The external tool version is pinned in `Taskfile.yml`;
+review it explicitly when updating development tools.
+
+The tasks work on Windows as well (Task supplies its portable shell): small helper programs in
 `tools/` replace shell tricks such as `rm -rf` and `test -z "$(gofmt -l .)"`. If Task is not
 available, run the underlying commands:
 
@@ -104,9 +121,18 @@ go run ./tools/gen-rule-list
   build green.
 - **Security.** `task vuln` and `task gosec` are blocking CI checks. The versions are pinned in the
   Taskfile so local and CI results use the same tools. `task gosec-audit` produces the non-blocking
-  full report used to audit intentional command execution and file access.
-- **Standard library only.** Do not add third-party module dependencies. `go.mod` intentionally has
-  no `require` block. If something cannot be done with the standard library, open an issue first.
+  full report used to audit intentional command execution and file access. The scanner is pinned to
+  immutable upstream commit `ff25931a2edd` (`v2.30.1-0.20261026162949-ff25931a2edd`), not an official
+  release: its module-directory loader fixes the large-package metadata failure in v2.30.0
+  ([#1803](https://github.com/securego/gosec/pull/1803),
+  [#1806](https://github.com/securego/gosec/pull/1806)). Replace the pin with a release containing
+  those fixes after verification. Do not add `-quiet`: this scanner version can otherwise return
+  success before reporting package-loading failures when no findings were produced.
+- **Keep dependencies focused.** Prefer the standard library for application logic. A dependency
+  should remove meaningful platform-specific complexity, remain pure Go and preserve single-binary
+  cross-platform builds. Discuss new modules first; pin versions, run `go mod tidy` and
+  `go mod verify`, review licenses and vulnerability reports, and update
+  [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) when needed.
 - **Errors and output streams.** Return errors instead of panicking. Wrap errors with `%w` so callers
   can inspect them with `errors.Is`/`errors.As`. Rules must not print directly. Normal information
   commands write to stdout; warnings, errors, debug messages and correction-flow diagnostics write

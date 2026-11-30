@@ -31,6 +31,8 @@ jobs:
       - name: Run govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 
+  # Immutable prerelease pin: upstream #1803/#1806 fix complete module loading
+  # and preserve loader errors. Do not use -quiet: it can hide loader failures.
   gosec-gate:
     name: Go security analysis (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -50,7 +52,7 @@ jobs:
           go-version-file: go.mod
           cache: true
       - name: Check audited integer conversions
-        run: go run github.com/securego/gosec/v2/cmd/gosec@v2.30.0 -quiet -include=G115 ./...
+        run: go run github.com/securego/gosec/v2/cmd/gosec@v2.30.1-0.20261026162949-ff25931a2edd -include=G115 ./...
 
   gosec-audit:
     name: Full gosec report (${{ matrix.os }})
@@ -73,7 +75,7 @@ jobs:
           cache: true
       - name: Generate the report
         continue-on-error: true
-        run: go run github.com/securego/gosec/v2/cmd/gosec@v2.30.0 -fmt=json -out=gosec.json ./...
+        run: go run github.com/securego/gosec/v2/cmd/gosec@v2.30.1-0.20261026162949-ff25931a2edd -fmt=json -out=gosec.json ./...
       - name: Upload the report
         if: always()
         uses: actions/upload-artifact@v7
