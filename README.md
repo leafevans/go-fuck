@@ -7,7 +7,6 @@
 [![Go Reference](https://pkg.go.dev/badge/github.com/leafevans/go-fuck/v4.svg)](https://pkg.go.dev/github.com/leafevans/go-fuck/v4)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-[English](README.md) | [简体中文](README.zh-CN.md)
 
 `go-fuck` suggests a fix for your last failed shell command. Run `fuck`, review the suggestion,
 and press Enter to apply it. It is a Go reimplementation of [thefuck](https://github.com/nvbn/thefuck)
@@ -1210,7 +1209,6 @@ go-fuck is a reimplementation, not a drop-in replacement for every thefuck featu
 
 | Document                                   | Purpose                                                       |
 | ------------------------------------------ | ------------------------------------------------------------- |
-| [README.zh-CN.md](README.zh-CN.md)         | Simplified Chinese quick start and common workflows           |
 | [UPGRADING.md](UPGRADING.md)               | Compatibility promises and migration notes                    |
 | [CONTRIBUTING.md](CONTRIBUTING.md)         | Development setup, tests and pull request requirements        |
 | [PORTING.md](PORTING.md)                   | Rule interface and conventions for porting rules from thefuck |
