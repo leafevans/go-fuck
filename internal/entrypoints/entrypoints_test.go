@@ -104,6 +104,14 @@ func TestMainVersion(t *testing.T) {
 	}
 }
 
+func TestMainVerboseVersion(t *testing.T) {
+	resetEntrypointsState(t)
+	code, stdout, stderr := runMain(t, "go-fuck", "--version", "--verbose")
+	if code != 0 || stderr != "" || !strings.Contains(stdout, "Built with "+runtime.Version()) || !strings.Contains(stdout, "Shell") {
+		t.Fatalf("verbose version: exit %d, stdout %q, stderr %q", code, stdout, stderr)
+	}
+}
+
 func TestMainHelp(t *testing.T) {
 	resetEntrypointsState(t)
 	code, stdout, stderr := runMain(t, "go-fuck", "--help")

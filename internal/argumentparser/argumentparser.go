@@ -21,6 +21,8 @@ import (
 type Args struct {
 	// Version reports whether --version was requested.
 	Version bool
+	// Verbose includes build and environment details with --version.
+	Verbose bool
 	// Help reports whether --help was requested.
 	Help bool
 	// Setup reports whether --setup was requested.
@@ -83,6 +85,8 @@ func Parse(argv []string) (*Args, error) {
 			positional = true
 		case arg == "-v" || arg == "--version":
 			args.Version = true
+		case arg == "--verbose":
+			args.Verbose = true
 		case arg == "-h" || arg == "--help":
 			args.Help = true
 		case arg == "--setup":
@@ -154,6 +158,9 @@ func Parse(argv []string) (*Args, error) {
 		default:
 			args.Command = append(args.Command, arg)
 		}
+	}
+	if args.Verbose && !args.Version {
+		return nil, fmt.Errorf("argument --verbose: requires argument --version")
 	}
 	if args.Yes && args.Repeat {
 		return nil, fmt.Errorf("argument -r/--repeat: not allowed with argument -y/--yes/--yeah/--hard")

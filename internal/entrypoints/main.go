@@ -38,7 +38,7 @@ func dispatch() int {
 		return 0
 	case args.Version:
 		ensureShell()
-		printVersion(args.Debug)
+		printVersion(args.Verbose || args.Debug)
 		return 0
 	case args.ListRules:
 		return listRules(args)
