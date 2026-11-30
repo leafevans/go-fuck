@@ -48,6 +48,19 @@ func TestVersionInfo(t *testing.T) {
 	}
 }
 
+func TestVersionInfoReportsLoggedShell(t *testing.T) {
+	resetEntrypointsState(t)
+	switch runtime.GOOS {
+	case "linux", "darwin", "windows":
+	default:
+		t.Skip("instant mode is unavailable")
+	}
+	t.Setenv(consts.OutputLogEnv, "session.log")
+	if got := versionInfo().InstantMode; got != "enabled (logged shell)" {
+		t.Fatalf("instant mode = %q, want enabled (logged shell)", got)
+	}
+}
+
 func TestPrintVersionRedirected(t *testing.T) {
 	resetEntrypointsState(t)
 	var output bytes.Buffer

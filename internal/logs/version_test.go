@@ -2,6 +2,7 @@ package logs
 
 import (
 	"bytes"
+	"os"
 	"strings"
 	"testing"
 )
@@ -47,6 +48,22 @@ func TestPrintVersionOmitsUnavailableDetails(t *testing.T) {
 	const want = "go-fuck 1.2.3\n\nRules      0\nfzf        not installed\n"
 	if got := output.String(); got != want {
 		t.Fatalf("version = %q, want %q", got, want)
+	}
+}
+
+func TestIsTerminalRejectsClosedFile(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "output")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if IsTerminal(f) {
+		t.Error("regular file reported as a terminal")
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if IsTerminal(f) {
+		t.Fatal("closed file reported as a terminal")
 	}
 }
 
