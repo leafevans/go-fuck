@@ -106,3 +106,16 @@ func BenchmarkGetCorrectedCommands(b *testing.B) {
 		GetCorrectedCommands(command)
 	}
 }
+
+func BenchmarkScopedCobraHit(b *testing.B) {
+	benchmarkCorrectorSetup(b)
+	conf.Current().Rules = []string{"gh_unknown_command"}
+	command := types.NewCommand("gh prr", "unknown command \"prr\" for \"gh\"\n\nDid you mean this?\n\torg\n\tpr\n")
+	if got := GetCorrectedCommands(command); len(got) != 2 {
+		b.Fatalf("GetCorrectedCommands() = %v, want two suggestions", got)
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		GetCorrectedCommands(command)
+	}
+}

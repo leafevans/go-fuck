@@ -163,6 +163,33 @@ func TestRuleDefaults(t *testing.T) {
 	}
 }
 
+func TestSuggestionRuleCorrections(t *testing.T) {
+	resetTypesState(t)
+
+	calls := 0
+	rule := NewSuggestionRule("test", func(command *Command) []string {
+		calls++
+		if command.Script != "gh prr" {
+			return nil
+		}
+		return []string{"gh pr", "gh org"}
+	})
+	rule.Priority = 10
+	if got := rule.Corrections(NewCommandWithoutOutput("gh prr")); len(got) != 0 || calls != 0 {
+		t.Fatalf("without output: got %v from %d generator calls, want none", got, calls)
+	}
+	got := rule.Corrections(NewCommand("gh prr", "diagnostic"))
+	if len(got) != 2 || calls != 1 {
+		t.Fatalf("hit: got %v from %d generator calls, want two suggestions from one call", got, calls)
+	}
+	if got[0].Script != "gh pr" || got[0].Priority != 10 || got[1].Script != "gh org" || got[1].Priority != 20 {
+		t.Fatalf("unexpected ordered suggestions: %v", got)
+	}
+	if got := rule.Corrections(NewCommand("gh pr", "diagnostic")); len(got) != 0 || calls != 2 {
+		t.Fatalf("miss: got %v after %d total generator calls, want no suggestions and two calls", got, calls)
+	}
+}
+
 func TestRuleIsMatch(t *testing.T) {
 	resetTypesState(t)
 
