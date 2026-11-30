@@ -135,10 +135,15 @@ func ExplainSuggestion(index int, script, rule, reason, beforeRun string) {
 	fmt.Fprintf(out, "     %s %s\n", renderer.Muted("Execute:"), CommandText(script))
 }
 
-// ExplainEmpty reports that no rule produced a suggestion.
-func ExplainEmpty() {
+// ExplainEmpty explains why the report has no suggestions.
+func ExplainEmpty(hasOutput bool) {
 	renderer := NewRenderer(out)
-	fmt.Fprintln(out, "  "+renderer.Muted("No suggestions"))
+	if hasOutput {
+		fmt.Fprintln(out, "  "+renderer.Muted("No enabled rule produced a suggestion for this command and its output."))
+		return
+	}
+	fmt.Fprintln(out, "  "+renderer.Muted("Original output unavailable; the command was not re-run."))
+	fmt.Fprintln(out, "  "+renderer.Muted("To explain saved output, use --force-command with --output-from."))
 }
 
 // Debug writes a debug message when the debug setting is enabled.

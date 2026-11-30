@@ -20,7 +20,7 @@ func ExplainCommands(command *types.Command, commands []*types.CorrectedCommand)
 	}
 	logs.ExplainHeader(script, string(source), elapsed)
 	if len(commands) == 0 {
-		logs.ExplainEmpty()
+		logs.ExplainEmpty(source != capture.SourceNone)
 		return
 	}
 	for index, correction := range commands {
