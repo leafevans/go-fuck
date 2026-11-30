@@ -1,4 +1,4 @@
-// Command gen-rule-list regenerates the rule list in README.md.
+// Command gen-rule-list regenerates the rule list in docs/rules.md.
 //
 // The generated block is delimited by the "<!-- RULES_LIST_START -->" and
 // "<!-- RULES_LIST_END -->" markers and contains one backticked rule name per
@@ -7,8 +7,8 @@
 //
 // Usage:
 //
-//	go run ./tools/gen-rule-list          # rewrite README.md
-//	go run ./tools/gen-rule-list -check   # fail when README.md is out of date
+//	go run ./tools/gen-rule-list          # rewrite docs/rules.md
+//	go run ./tools/gen-rule-list -check   # fail when docs/rules.md is out of date
 package main
 
 import (
@@ -23,14 +23,14 @@ import (
 )
 
 const (
-	// startMarker opens the generated rule list in README.md.
+	// startMarker opens the generated rule list in docs/rules.md.
 	startMarker = "<!-- RULES_LIST_START -->"
-	// endMarker closes the generated rule list in README.md.
+	// endMarker closes the generated rule list in docs/rules.md.
 	endMarker = "<!-- RULES_LIST_END -->"
 )
 
 func main() {
-	readme := flag.String("readme", "README.md", "path of the README file to update")
+	readme := flag.String("readme", "docs/rules.md", "path of the Markdown file to update")
 	check := flag.Bool("check", false, "report whether the rule list is up to date instead of rewriting it")
 	flag.Parse()
 
@@ -40,7 +40,7 @@ func main() {
 	}
 }
 
-// run updates the rule list in one README file.
+// run updates the rule list in one Markdown file.
 func run(path string, check bool) error {
 	info, err := os.Stat(path)
 	if err != nil {
