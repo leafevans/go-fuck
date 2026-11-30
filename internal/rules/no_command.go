@@ -26,13 +26,34 @@ func noCommandMatch(command *types.Command) bool {
 	// The output check is cheap; the executable lookup touches the file system,
 	// so it only runs for output that names a missing command.
 	if !strings.Contains(command.Output, "not found") &&
-		!strings.Contains(command.Output, "is not recognized as") {
+		!strings.Contains(command.Output, "is not recognized as") &&
+		!powerShellChineseCommandNotFound(command.Output, parts[0]) {
 		return false
 	}
 	if noCommandWhich(parts[0]) != "" {
 		return false
 	}
 	return len(utils.GetCloseMatches(parts[0], noCommandGetAllExecutables(), 0, 0.6)) > 0
+}
+
+// powerShellChineseCommandNotFound checks the missing term, not the optional
+// feedback suggestions PowerShell attaches to its diagnostic.
+func powerShellChineseCommandNotFound(output, executable string) bool {
+	const marker = "术语 '"
+	if !strings.Contains(output, marker) {
+		return false
+	}
+	for line := range strings.SplitSeq(output, "\n") {
+		_, term, ok := strings.Cut(line, marker)
+		if !ok {
+			continue
+		}
+		name, _, ok := strings.Cut(term, "' 不会被识别为 cmdlet、函数、脚本文件或可执行程序的名称")
+		if ok && strings.EqualFold(name, executable) {
+			return true
+		}
+	}
+	return false
 }
 
 // noCommandUsedExecutables returns the executables used in the history.

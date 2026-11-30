@@ -75,6 +75,21 @@ func TestRuleNoCommand(t *testing.T) {
 	}
 }
 
+func TestRuleNoCommandChinesePowerShell(t *testing.T) {
+	resetTestState(t)
+	noCommandSetup(t)
+	rule := Get("no_command")
+	const diagnostic = "' 不会被识别为 cmdlet、函数、脚本文件或可执行程序的名称。"
+	gotOutput := "got: 术语 'got" + diagnostic
+	assertMatch(t, rule, "got branch", gotOutput)
+	assertNewCommands(t, rule, "got branch", gotOutput, []string{"git branch", "go branch"})
+	gooOutput := "goo: 术语 'goo" + diagnostic + "\n\n[General Feedback]\n  最相似的命令是:\n    ➤ gmo\n"
+	assertMatch(t, rule, "goo version", gooOutput)
+	assertNewCommands(t, rule, "goo version", gooOutput, []string{"go version"})
+	assertNotMatch(t, rule, "got branch", gooOutput)
+	assertNotMatch(t, rule, "goo version", "[General Feedback]\n  最相似的命令是: gmo")
+}
+
 func TestRuleNoCommandNewCommand(t *testing.T) {
 	resetTestState(t)
 	rule := Get("no_command")
