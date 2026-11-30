@@ -129,7 +129,9 @@ func TestRunLoggedShellWindowSize(t *testing.T) {
 
 	stty := lookupTool(t, "stty")
 	script := filepath.Join(t.TempDir(), "shell")
-	contents := "#!/bin/sh\n" + stty + " -echo\ntrap '" + stty + " size' WINCH\n" + stty + " size\nwhile :; do read -r line; [ \"$line\" = quit ] && exit 0; done\n"
+	// Query the child terminal directly: shells differ in whether a WINCH trap
+	// runs while their read builtin is blocked (notably macOS /bin/sh).
+	contents := "#!/bin/sh\n" + stty + " -echo\n" + stty + " size\nwhile IFS= read -r line; do\ncase \"$line\" in\nsize) " + stty + " size ;;\nquit) exit 0 ;;\nesac\ndone\n"
 	if err := os.WriteFile(script, []byte(contents), 0o755); err != nil {
 		t.Fatalf("write shell script: %v", err)
 	}
@@ -164,17 +166,27 @@ func TestRunLoggedShellWindowSize(t *testing.T) {
 		t.Helper()
 		timeout := time.NewTimer(5 * time.Second)
 		defer timeout.Stop()
+		query := time.NewTicker(20 * time.Millisecond)
+		defer query.Stop()
+		var transcript []string
 		for {
 			select {
 			case got, ok := <-lines:
 				if !ok {
-					t.Fatalf("child output ended before reporting size %s", want)
+					t.Fatalf("child output ended before reporting size %s; output: %q", want, transcript)
 				}
+				transcript = append(transcript, got)
 				if got == want {
 					return
 				}
+			case <-query.C:
+				if _, err := io.WriteString(inputWriter, "size\n"); err != nil {
+					t.Fatalf("query child terminal size: %v; output: %q", err, transcript)
+				}
+			case got := <-finished:
+				t.Fatalf("child exited before reporting size %s: %d, %v; output: %q", want, got.code, got.err, transcript)
 			case <-timeout.C:
-				t.Fatalf("child terminal did not report size %s", want)
+				t.Fatalf("child terminal did not report size %s; output: %q", want, transcript)
 			}
 		}
 	}

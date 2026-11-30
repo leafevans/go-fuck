@@ -25,7 +25,9 @@ func TestRunLoggedShell(t *testing.T) {
 
 	dir := t.TempDir()
 	wrapper := filepath.Join(dir, "shell")
-	script := "#!/bin/sh\nexec " + bash + " --noprofile --norc -i\n"
+	// macOS /bin/sh is Bash, which clears an inherited PS1 when starting a
+	// noninteractive script. Set the marked prompt after that startup.
+	script := "#!/bin/sh\nexport PS1='" + consts.UserCommandMark + "$ '\nexec " + bash + " --noprofile --norc -i\n"
 	if err := os.WriteFile(wrapper, []byte(script), 0o755); err != nil {
 		t.Fatalf("write shell wrapper: %v", err)
 	}
@@ -37,7 +39,6 @@ func TestRunLoggedShell(t *testing.T) {
 	}
 	defer logFile.Close()
 
-	t.Setenv("PS1", consts.UserCommandMark+"$ ")
 	t.Setenv("TERM", "dumb")
 	t.Setenv("HISTFILE", filepath.Join(dir, "history"))
 
@@ -74,7 +75,7 @@ func TestRunLoggedShell(t *testing.T) {
 
 	output, ok := LastOutput(logPath, "echo instant-output")
 	if !ok || !strings.Contains(output, "instant-output") {
-		t.Fatalf("LastOutput() = %q, %t, want instant-output, true", output, ok)
+		t.Fatalf("LastOutput() = %q, %t, want instant-output, true; terminal log: %q", output, ok, data)
 	}
 }
 
@@ -88,7 +89,9 @@ func TestRunLoggedShellMultilineCommand(t *testing.T) {
 
 	dir := t.TempDir()
 	wrapper := filepath.Join(dir, "shell")
-	script := "#!/bin/sh\nexec " + bash + " --noprofile --norc -i\n"
+	// macOS /bin/sh is Bash, which clears an inherited PS1 when starting a
+	// noninteractive script. Set the marked prompt after that startup.
+	script := "#!/bin/sh\nexport PS1='" + consts.UserCommandMark + "$ '\nexec " + bash + " --noprofile --norc -i\n"
 	if err := os.WriteFile(wrapper, []byte(script), 0o755); err != nil {
 		t.Fatalf("write shell wrapper: %v", err)
 	}
@@ -100,7 +103,6 @@ func TestRunLoggedShellMultilineCommand(t *testing.T) {
 	}
 	defer logFile.Close()
 
-	t.Setenv("PS1", consts.UserCommandMark+"$ ")
 	t.Setenv("TERM", "dumb")
 	t.Setenv("HISTFILE", filepath.Join(dir, "history"))
 
@@ -122,7 +124,8 @@ func TestRunLoggedShellMultilineCommand(t *testing.T) {
 
 	output, ok := LastOutput(logPath, "if true; then\necho instant-multiline\nfi")
 	if !ok || !strings.Contains(output, "instant-multiline") {
-		t.Fatalf("LastOutput() = %q, %t, want the multi-line command output", output, ok)
+		data, err := os.ReadFile(logPath)
+		t.Fatalf("LastOutput() = %q, %t, want the multi-line command output; terminal log: %q (read error: %v)", output, ok, data, err)
 	}
 }
 
