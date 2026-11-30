@@ -14,8 +14,8 @@ import (
 var gitUnknownOption = newRegexp("error: unknown option `([^']*)'")
 
 // gitUsageOption matches a long option in the usage list of git. Boolean
-// options are printed as --[no-]option, so the optional prefix is skipped.
-var gitUsageOption = newRegexp(`(?m)^\s+(?:-[A-Za-z],\s+)?--(?:\[no-\])?([A-Za-z0-9][A-Za-z0-9-]*)`)
+// options are printed as --[no-]option.
+var gitUsageOption = newRegexp(`(?m)^\s+(?:-[A-Za-z],\s+)?--(\[no-\])?([A-Za-z0-9][A-Za-z0-9-]*)`)
 
 // gitUnknownOptionBroken returns the long option git rejected, or an empty
 // string when the output does not name one.
@@ -29,13 +29,17 @@ func gitUnknownOptionBroken(commandOutput string) string {
 	return ""
 }
 
-// gitUnknownOptionCandidates returns the unique long options printed in the
-// usage list of git, in their first appearance order.
-func gitUnknownOptionCandidates(commandOutput string) []string {
+// gitUnknownOptionCandidates returns unique options of the requested polarity
+// in usage order. Negated names omit no- for similarity scoring.
+func gitUnknownOptionCandidates(commandOutput string, negated bool) []string {
 	seen := map[string]bool{}
 	options := []string{}
 	for _, match := range gitUsageOption.FindAllStringSubmatch(commandOutput, -1) {
-		option := "--" + match[1]
+		name, explicitNegation := strings.CutPrefix(match[2], "no-")
+		if explicitNegation && !negated || negated && !explicitNegation && match[1] == "" {
+			continue
+		}
+		option := "--" + name
 		if seen[option] {
 			continue
 		}
@@ -62,8 +66,18 @@ func gitUnknownOptionCorrection(command *types.Command) (start, end int, option 
 	if !ok {
 		return 0, 0, "", false
 	}
-	option = utils.GetClosest(broken, gitUnknownOptionCandidates(command.Output), 0.8, false)
-	return start, end, option, option != "" && option != broken
+	name, negated := strings.CutPrefix(broken, "--no-")
+	if negated {
+		name = "--" + name
+	}
+	option = utils.GetClosest(name, gitUnknownOptionCandidates(command.Output, negated), 0.8, false)
+	if option == "" || option == name {
+		return 0, 0, "", false
+	}
+	if negated {
+		option = "--no-" + strings.TrimPrefix(option, "--")
+	}
+	return start, end, option, true
 }
 
 // gitUnknownOptionNewCommand replaces the rejected option with the closest
