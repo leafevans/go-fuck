@@ -99,7 +99,7 @@ func handleCorrections(args *argumentparser.Args, command *types.Command, correc
 	if selected == nil {
 		return 1
 	}
-	selected.Run(command)
+	applyCorrection(os.Stdout, command, selected)
 	return 0
 }
 

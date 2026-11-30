@@ -14,7 +14,6 @@ import (
 	"github.com/leafevans/go-fuck/v4/internal/consts"
 	"github.com/leafevans/go-fuck/v4/internal/instant"
 	"github.com/leafevans/go-fuck/v4/internal/logs"
-	"github.com/leafevans/go-fuck/v4/internal/types"
 )
 
 // captureOutput replaces standard output and standard error while fn runs.
@@ -32,11 +31,6 @@ func captureOutput(t *testing.T, fn func() int) (int, string, string) {
 	}
 	os.Stdout, os.Stderr = outWriter, errWriter
 
-	// The corrected command is printed through an injectable writer that is
-	// initialized from os.Stdout at package load time.
-	previousStdout := types.Stdout()
-	types.SetStdout(outWriter)
-
 	outChannel := make(chan string, 1)
 	errChannel := make(chan string, 1)
 	go func() {
@@ -53,7 +47,6 @@ func captureOutput(t *testing.T, fn func() int) (int, string, string) {
 	_ = outWriter.Close()
 	_ = errWriter.Close()
 	os.Stdout, os.Stderr = oldStdout, oldStderr
-	types.SetStdout(previousStdout)
 	return code, <-outChannel, <-errChannel
 }
 
