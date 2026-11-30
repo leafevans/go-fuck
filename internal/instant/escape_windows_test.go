@@ -8,14 +8,16 @@ import "testing"
 func newLineTerminal(lines ...string) *terminal {
 	terminal := newTerminal(20, len(lines))
 	for index, line := range lines {
-		terminal.screen[index] = screenLine([]rune(line))
+		terminal.cursorX, terminal.cursorY = 0, index
+		terminal.putText(line)
 	}
+	terminal.cursorX, terminal.cursorY = 0, 0
 	return terminal
 }
 
 // rowText returns the text of one screen row.
 func rowText(terminal *terminal, row int) string {
-	return string(terminal.screen[row])
+	return lineText(terminal.screen[row])
 }
 
 func TestEraseCharacters(t *testing.T) {

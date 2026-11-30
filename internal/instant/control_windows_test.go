@@ -196,21 +196,6 @@ func TestClampAndDefaults(t *testing.T) {
 	}
 }
 
-func TestRuneWidth(t *testing.T) {
-	cases := map[rune]int{
-		'a':      1,
-		'中':      2,
-		'😀':      2,
-		'\u0301': 0,
-		'\u200b': 1,
-		'\x01':   0,
-	}
-	for character, want := range cases {
-		if got := runeWidth(character); got != want {
-			t.Fatalf("runeWidth(%q) = %d, want %d", character, got, want)
-		}
-	}
-}
 func TestLineOperationsClamp(t *testing.T) {
 	terminal := newLineTerminal("a", "b", "c")
 	terminal.cursorY = 1

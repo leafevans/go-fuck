@@ -332,10 +332,10 @@ func TestTerminalPutSkipsZeroWidth(t *testing.T) {
 // TestTerminalBlankCellIgnoresOutOfRange checks that columns outside the line
 // are ignored instead of panicking.
 func TestTerminalBlankCellIgnoresOutOfRange(t *testing.T) {
-	line := screenLine{'a'}
+	line := screenLine{"a"}
 	blankCell(line, -1)
 	blankCell(line, 1)
-	if got := string(line); got != "a" {
+	if got := lineText(line); got != "a" {
 		t.Fatalf("line = %q, want unchanged", got)
 	}
 }
@@ -343,10 +343,10 @@ func TestTerminalBlankCellIgnoresOutOfRange(t *testing.T) {
 // TestTerminalBlankCellRepairsWideCharacter checks that blanking the first
 // column of a wide character clears its continuation cell as well.
 func TestTerminalBlankCellRepairsWideCharacter(t *testing.T) {
-	line := screenLine{'中', continuationCell, 'b'}
+	line := screenLine{"中", continuationCell, "b"}
 	blankCell(line, 0)
-	if line[0] != ' ' || line[1] != ' ' || line[2] != 'b' {
-		t.Fatalf("line = %q, want the wide character cleared", string(line))
+	if line[0] != " " || line[1] != " " || line[2] != "b" {
+		t.Fatalf("line = %q, want the wide character cleared", lineText(line))
 	}
 }
 
@@ -421,13 +421,13 @@ func TestTerminalLeaveAlternateScreenResizesSavedScreen(t *testing.T) {
 // TestTerminalDeleteCharactersGuards checks the bounds checks of DCH.
 func TestTerminalDeleteCharactersGuards(t *testing.T) {
 	terminal := newTerminal(10, 2)
-	terminal.screen[0] = screenLine{'a', 'b'}
+	terminal.screen[0] = screenLine{"a", "b"}
 	terminal.cursorY = 5
 	terminal.deleteCharacters(1)
 	terminal.cursorY = 0
 	terminal.cursorX = 2
 	terminal.deleteCharacters(1)
-	if got := string(terminal.screen[0]); got != "ab" {
+	if got := lineText(terminal.screen[0]); got != "ab" {
 		t.Fatalf("line = %q, want unchanged", got)
 	}
 }
@@ -435,7 +435,7 @@ func TestTerminalDeleteCharactersGuards(t *testing.T) {
 // TestTerminalInsertCharactersGuards checks the bounds checks of ICH.
 func TestTerminalInsertCharactersGuards(t *testing.T) {
 	terminal := newTerminal(10, 2)
-	terminal.screen[0] = screenLine{'a'}
+	terminal.screen[0] = screenLine{"a"}
 	terminal.cursorY = -1
 	terminal.insertCharacters(1)
 	terminal.cursorY = 0
@@ -443,7 +443,7 @@ func TestTerminalInsertCharactersGuards(t *testing.T) {
 	terminal.insertCharacters(1)
 	terminal.cursorX = 0
 	terminal.insertCharacters(0)
-	if got := string(terminal.screen[0]); got != "a" {
+	if got := lineText(terminal.screen[0]); got != "a" {
 		t.Fatalf("line = %q, want unchanged", got)
 	}
 }
@@ -462,7 +462,7 @@ func TestTerminalPutASCIIAppends(t *testing.T) {
 	terminal := newTerminal(5, 2)
 	terminal.putASCII("ab")
 	terminal.putASCII("cd")
-	if got := string(terminal.screen[0]); got != "abcd" {
+	if got := lineText(terminal.screen[0]); got != "abcd" {
 		t.Fatalf("line = %q, want abcd", got)
 	}
 	if terminal.cursorX != 4 {
@@ -475,13 +475,13 @@ func TestTerminalPutASCIIAppends(t *testing.T) {
 func TestTerminalPutASCIIWraps(t *testing.T) {
 	terminal := newTerminal(3, 2)
 	terminal.putASCII("abcd")
-	if got := string(terminal.screen[0]); got != "abc" {
+	if got := lineText(terminal.screen[0]); got != "abc" {
 		t.Fatalf("first row = %q, want abc", got)
 	}
 	if !terminal.wrapped[0] {
 		t.Fatal("first row was not marked as wrapped")
 	}
-	if got := string(terminal.screen[1]); got != "d" {
+	if got := lineText(terminal.screen[1]); got != "d" {
 		t.Fatalf("second row = %q, want d", got)
 	}
 }
@@ -493,7 +493,7 @@ func TestTerminalPutASCIIOverwrites(t *testing.T) {
 	terminal.putASCII("abcde")
 	terminal.cursorX = 0
 	terminal.putASCII("xy")
-	if got := string(terminal.screen[0]); got != "xycde" {
+	if got := lineText(terminal.screen[0]); got != "xycde" {
 		t.Fatalf("line = %q, want xycde", got)
 	}
 }
@@ -504,7 +504,7 @@ func TestTerminalPutASCIICursorGap(t *testing.T) {
 	terminal := newTerminal(5, 2)
 	terminal.cursorX = 2
 	terminal.putASCII("a")
-	if got := string(terminal.screen[0]); got != "  a" {
+	if got := lineText(terminal.screen[0]); got != "  a" {
 		t.Fatalf("line = %q, want two spaces and a", got)
 	}
 }
