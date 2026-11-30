@@ -1,6 +1,8 @@
 package rules
 
 import (
+	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/leafevans/go-fuck/v4/internal/types"
@@ -73,6 +75,36 @@ func TestRuleNoCommand(t *testing.T) {
 		}
 		assertNotMatch(t, rule, testCase.script, testCase.output)
 	}
+}
+
+func TestNoCommandWindowsCandidates(t *testing.T) {
+	names := []string{"go.mod", "go.exe", "GO.CMD", "git.EXE", "goo;foo.exe", "tool.VBS", "tool.CPL"}
+	for _, tc := range []struct{ pathExt, want string }{{"", "go,git"}, {".EXE;.VBS", "go,git,tool"}} {
+		if got := strings.Join(noCommandWindowsCandidates(names, tc.pathExt), ","); got != tc.want {
+			t.Errorf("PATHEXT %q: got %q, want %q", tc.pathExt, got, tc.want)
+		}
+	}
+}
+
+func TestRuleNoCommandChinesePowerShell(t *testing.T) {
+	resetTestState(t)
+	noCommandSetup(t)
+	rule := Get("no_command")
+	const diagnostic = "' 不会被识别为 cmdlet、函数、脚本文件或可执行程序的名称。"
+	gotOutput := "got: 术语 'got" + diagnostic
+	assertMatch(t, rule, "got branch", gotOutput)
+	assertNewCommands(t, rule, "got branch", gotOutput, []string{"git branch", "go branch"})
+	gooOutput := "goo: 术语 'goo" + diagnostic + "\n\n[General Feedback]\n  最相似的命令是:\n    ➤ gmo\n"
+	assertMatch(t, rule, "goo version", gooOutput)
+	assertNewCommands(t, rule, "goo version", gooOutput, []string{"go version"})
+	if runtime.GOOS == "windows" {
+		t.Setenv("PATHEXT", ".EXE;.CMD")
+		noCommandGetAllExecutables = func() []string { return []string{"go.mod", "go.exe", "goo;foo.exe", "git.EXE", "GIT.cmd"} }
+		assertNewCommands(t, rule, "goo version", gooOutput, []string{"go version"})
+		assertNewCommands(t, rule, "got branch", gotOutput, []string{"git branch", "go branch"})
+	}
+	assertNotMatch(t, rule, "got branch", gooOutput)
+	assertNotMatch(t, rule, "goo version", "[General Feedback]\n  最相似的命令是: gmo")
 }
 
 func TestRuleNoCommandNewCommand(t *testing.T) {
