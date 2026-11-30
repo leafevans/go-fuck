@@ -121,8 +121,7 @@ func registerScopedCobraRule(name, root string, apps []string, options func(stri
 		}
 		return cliSubcommandCorrections(command, apps, path[1:], broken, suggestions, options)
 	}
-	register(types.NewRule(name, func(command *types.Command) bool { return len(correct(command)) != 0 },
-		func(command *types.Command) ([]string, error) { return correct(command), nil }))
+	register(types.NewSuggestionRule(name, correct))
 }
 
 // newCobraUnknownCommandRule registers the standard unknown command rule of a
