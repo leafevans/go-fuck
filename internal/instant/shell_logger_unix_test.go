@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
@@ -232,45 +231,6 @@ func TestRunLoggedShellSignalExit(t *testing.T) {
 	}
 	if code != 1 {
 		t.Fatalf("runLoggedShell() = %d, want 1 for a signalled shell", code)
-	}
-}
-
-// TestMakeRawClearsTerminalAttributes covers makeRaw.
-func TestMakeRawClearsTerminalAttributes(t *testing.T) {
-	const (
-		inputFlags = syscall.IGNBRK | syscall.BRKINT | syscall.PARMRK | syscall.ISTRIP |
-			syscall.INLCR | syscall.IGNCR | syscall.ICRNL | syscall.IXON
-		outputFlags = syscall.OPOST
-		localFlags  = syscall.ECHO | syscall.ECHONL | syscall.ICANON | syscall.ISIG | syscall.IEXTEN
-		controlFlag = syscall.CSIZE | syscall.PARENB
-	)
-	state := syscall.Termios{
-		Iflag: inputFlags,
-		Oflag: outputFlags,
-		Lflag: localFlags,
-		Cflag: controlFlag,
-	}
-	raw := makeRaw(&state)
-	if raw.Iflag&inputFlags != 0 {
-		t.Fatalf("makeRaw() Iflag = %#x, want the input flags cleared", raw.Iflag)
-	}
-	if raw.Oflag&outputFlags != 0 {
-		t.Fatalf("makeRaw() Oflag = %#x, want the output flags cleared", raw.Oflag)
-	}
-	if raw.Lflag&localFlags != 0 {
-		t.Fatalf("makeRaw() Lflag = %#x, want the local flags cleared", raw.Lflag)
-	}
-	if raw.Cflag&syscall.PARENB != 0 {
-		t.Fatalf("makeRaw() Cflag = %#x, want the parity flag cleared", raw.Cflag)
-	}
-	if raw.Cflag&syscall.CSIZE != syscall.CS8 {
-		t.Fatalf("makeRaw() Cflag = %#x, want the 8 bit character size", raw.Cflag)
-	}
-	if raw.Cc[syscall.VMIN] != 1 || raw.Cc[syscall.VTIME] != 0 {
-		t.Fatalf("makeRaw() Cc = %v, want VMIN 1 and VTIME 0", raw.Cc)
-	}
-	if state.Iflag&inputFlags != inputFlags {
-		t.Fatal("makeRaw() modified the input state")
 	}
 }
 

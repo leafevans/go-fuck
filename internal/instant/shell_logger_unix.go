@@ -9,16 +9,10 @@ import (
 	"os/exec"
 	"os/signal"
 	"syscall"
-	"unsafe"
-)
 
-// windowSize is the terminal size structure used by the window size ioctls.
-type windowSize struct {
-	Rows   uint16
-	Cols   uint16
-	Xpixel uint16
-	Ypixel uint16
-}
+	"github.com/creack/pty"
+	"golang.org/x/term"
+)
 
 // Supported reports whether the shell logger can be started on this platform.
 func Supported() bool {
@@ -46,7 +40,7 @@ func RunShellLogger(logPath string) (int, error) {
 // input and output. It is separated from RunShellLogger so that tests can
 // supply the input and output streams.
 func runLoggedShell(shell string, stdin io.Reader, stdout io.Writer, logWriter io.Writer) (int, error) {
-	master, slave, err := openPTY()
+	master, slave, err := pty.Open()
 	if err != nil {
 		return 1, err
 	}
@@ -57,22 +51,24 @@ func runLoggedShell(shell string, stdin io.Reader, stdout io.Writer, logWriter i
 		defer restore()
 	}
 
-	if size, ok := getWindowSize(os.Stdin.Fd()); ok {
-		_ = setWindowSize(master.Fd(), size)
-	}
+	_ = pty.InheritSize(os.Stdin, master)
 
 	resize := make(chan os.Signal, 1)
 	signal.Notify(resize, syscall.SIGWINCH)
-	defer signal.Stop(resize)
 	stop := make(chan struct{})
-	defer close(stop)
+	resizeDone := make(chan struct{})
+	defer func() {
+		signal.Stop(resize)
+		close(stop)
+		// Finish any in-flight resize before closing the master terminal.
+		<-resizeDone
+	}()
 	go func() {
+		defer close(resizeDone)
 		for {
 			select {
 			case <-resize:
-				if size, ok := getWindowSize(os.Stdin.Fd()); ok {
-					_ = setWindowSize(master.Fd(), size)
-				}
+				_ = pty.InheritSize(os.Stdin, master)
 			case <-stop:
 				return
 			}
@@ -131,52 +127,12 @@ func makeRawTerminal(stdin io.Reader) func() {
 	if !ok {
 		return nil
 	}
-	state, ok := getTermios(file.Fd())
-	if !ok {
-		return nil
-	}
-	raw := makeRaw(state)
-	if err := setTermios(file.Fd(), raw); err != nil {
+	fd := int(file.Fd())
+	state, err := term.MakeRaw(fd)
+	if err != nil {
 		return nil
 	}
 	return func() {
-		_ = setTermios(file.Fd(), state)
+		_ = term.Restore(fd, state)
 	}
-}
-
-// makeRaw returns the raw mode attributes of a terminal.
-func makeRaw(state *syscall.Termios) *syscall.Termios {
-	raw := *state
-	raw.Iflag &^= syscall.IGNBRK | syscall.BRKINT | syscall.PARMRK | syscall.ISTRIP |
-		syscall.INLCR | syscall.IGNCR | syscall.ICRNL | syscall.IXON
-	raw.Oflag &^= syscall.OPOST
-	raw.Lflag &^= syscall.ECHO | syscall.ECHONL | syscall.ICANON | syscall.ISIG | syscall.IEXTEN
-	raw.Cflag &^= syscall.CSIZE | syscall.PARENB
-	raw.Cflag |= syscall.CS8
-	raw.Cc[syscall.VMIN] = 1
-	raw.Cc[syscall.VTIME] = 0
-	return &raw
-}
-
-// getWindowSize reads the terminal size of fd.
-func getWindowSize(fd uintptr) (windowSize, bool) {
-	size := windowSize{}
-	if err := ioctl(fd, ioctlTIOCGWINSZ, unsafe.Pointer(&size)); err != nil {
-		return windowSize{}, false
-	}
-	return size, true
-}
-
-// setWindowSize sets the terminal size of fd.
-func setWindowSize(fd uintptr, size windowSize) error {
-	return ioctl(fd, ioctlTIOCSWINSZ, unsafe.Pointer(&size))
-}
-
-// ioctl calls the ioctl syscall.
-func ioctl(fd, request uintptr, argument unsafe.Pointer) error {
-	_, _, errno := syscall.Syscall(syscall.SYS_IOCTL, fd, request, uintptr(argument))
-	if errno != 0 {
-		return errno
-	}
-	return nil
 }

@@ -4,46 +4,35 @@ package system
 
 import (
 	"os"
-	"os/exec"
-	"strings"
+
+	"golang.org/x/term"
 
 	"github.com/leafevans/go-fuck/v4/internal/consts"
 )
 
-// sttyState stores a saved terminal state.
-type sttyState struct {
-	saved string
-	valid bool
+// terminalState stores a saved terminal state and the descriptor it belongs to.
+type terminalState struct {
+	fd    int
+	saved *term.State
 }
 
 // disableEcho switches the terminal to a mode that delivers key presses
-// immediately. The previous state is restored by restore.
-//
-// The stty utility is used instead of raw termios ioctls so that the same code
-// works on Linux, macOS and the BSDs without platform specific syscalls.
-func disableEcho() sttyState {
-	query := exec.Command("stty", "-g")
-	query.Stdin = os.Stdin
-	saved, err := query.Output()
+// immediately. Non-terminal input is left unchanged so pipes still work.
+func disableEcho() terminalState {
+	// #nosec G115 -- Unix file descriptors fit in int; an invalid descriptor converts to -1.
+	fd := int(os.Stdin.Fd())
+	saved, err := term.MakeRaw(fd)
 	if err != nil {
-		return sttyState{}
+		return terminalState{}
 	}
-	raw := exec.Command("stty", "raw", "-echo")
-	raw.Stdin = os.Stdin
-	if err := raw.Run(); err != nil {
-		return sttyState{}
-	}
-	return sttyState{saved: strings.TrimSpace(string(saved)), valid: true}
+	return terminalState{fd: fd, saved: saved}
 }
 
-// restore undoes disableEcho.
-func (s sttyState) restore() {
-	if !s.valid || s.saved == "" {
-		return
+// restore undoes disableEcho on the original descriptor, not the current stdin.
+func (s terminalState) restore() {
+	if s.saved != nil {
+		_ = term.Restore(s.fd, s.saved)
 	}
-	cmd := exec.Command("stty", s.saved)
-	cmd.Stdin = os.Stdin
-	_ = cmd.Run()
 }
 
 // GetKey waits for and returns the next key press.

@@ -4,28 +4,23 @@ package system
 
 import (
 	"sync"
-	"syscall"
-	"unsafe"
+
+	"golang.org/x/sys/windows"
 )
 
 // Windows console mode flags.
 const (
-	stdinHandle                     = ^uintptr(9)  // -10
-	stdoutHandle                    = ^uintptr(11) // -11
-	enableProcessedInput            = 0x0001
-	enableLineInput                 = 0x0002
-	enableEchoInput                 = 0x0004
-	enableProcessedOutput           = 0x0001
-	enableVirtualTerminalProcessing = 0x0004
-	enableVirtualTerminalInput      = 0x0200
+	stdinHandle                     = windows.STD_INPUT_HANDLE
+	stderrHandle                    = windows.STD_ERROR_HANDLE
+	enableProcessedInput            = windows.ENABLE_PROCESSED_INPUT
+	enableLineInput                 = windows.ENABLE_LINE_INPUT
+	enableEchoInput                 = windows.ENABLE_ECHO_INPUT
+	enableProcessedOutput           = windows.ENABLE_PROCESSED_OUTPUT
+	enableVirtualTerminalProcessing = windows.ENABLE_VIRTUAL_TERMINAL_PROCESSING
+	enableVirtualTerminalInput      = windows.ENABLE_VIRTUAL_TERMINAL_INPUT
 )
 
 var (
-	kernel32           = syscall.NewLazyDLL("kernel32.dll")
-	procGetStdHandle   = kernel32.NewProc("GetStdHandle")
-	procGetConsoleMode = kernel32.NewProc("GetConsoleMode")
-	procSetConsoleMode = kernel32.NewProc("SetConsoleMode")
-
 	initOutputOnce sync.Once
 	initInputOnce  sync.Once
 
@@ -34,34 +29,30 @@ var (
 )
 
 // getConsoleMode returns the mode of the given standard handle.
-func getConsoleMode(handle uintptr) (uint32, bool) {
+func getConsoleMode(handle windows.Handle) (uint32, bool) {
 	var mode uint32
-	ret, _, _ := procGetConsoleMode.Call(handle, uintptr(unsafe.Pointer(&mode)))
-	if ret == 0 {
-		return 0, false
-	}
-	return mode, true
+	err := windows.GetConsoleMode(handle, &mode)
+	return mode, err == nil
 }
 
 // setConsoleMode sets the mode of the given standard handle.
-func setConsoleMode(handle, mode uintptr) bool {
-	ret, _, _ := procSetConsoleMode.Call(handle, mode)
-	return ret != 0
+func setConsoleMode(handle windows.Handle, mode uint32) bool {
+	return windows.SetConsoleMode(handle, mode) == nil
 }
 
 // stdHandle returns one of the standard device handles.
-func stdHandle(which uintptr) uintptr {
-	handle, _, _ := procGetStdHandle.Call(which)
+func stdHandle(which uint32) windows.Handle {
+	handle, _ := windows.GetStdHandle(which)
 	return handle
 }
 
 // InitOutput enables virtual terminal processing on Windows so that ANSI escape
-// sequences are interpreted by the console.
+// sequences written by the interactive UI to stderr are interpreted by the console.
 func InitOutput() {
 	initOutputOnce.Do(func() {
-		handle := stdHandle(stdoutHandle)
+		handle := stdHandle(stderrHandle)
 		if mode, ok := getConsoleMode(handle); ok {
-			setConsoleMode(handle, uintptr(mode|enableProcessedOutput|enableVirtualTerminalProcessing))
+			setConsoleMode(handle, mode|enableProcessedOutput|enableVirtualTerminalProcessing)
 		}
 	})
 }
@@ -81,7 +72,7 @@ func initInput() {
 		savedInputMode = mode
 		raw := mode &^ uint32(enableProcessedInput|enableLineInput|enableEchoInput)
 		raw |= uint32(enableVirtualTerminalInput)
-		setConsoleMode(handle, uintptr(raw))
+		setConsoleMode(handle, raw)
 	})
 }
 
@@ -93,7 +84,7 @@ func RestoreInput() {
 	if !inputModeSaved {
 		return
 	}
-	setConsoleMode(stdHandle(stdinHandle), uintptr(savedInputMode))
+	setConsoleMode(stdHandle(stdinHandle), savedInputMode)
 	inputModeSaved = false
 	initInputOnce = sync.Once{}
 }

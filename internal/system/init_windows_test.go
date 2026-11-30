@@ -18,6 +18,13 @@ func TestConsoleModeHelpers(t *testing.T) {
 	RestoreInput()
 }
 
+// Correction output is captured from stdout; the interactive UI uses stderr.
+func TestOutputHandleTargetsDiagnosticStream(t *testing.T) {
+	if stderrHandle != 0xfffffff4 { // Windows STD_ERROR_HANDLE is DWORD(-12).
+		t.Fatal("output initialization must target stderr (-12), even when stdout is captured")
+	}
+}
+
 func TestRestoreInputClearsSavedState(t *testing.T) {
 	previousSaved := inputModeSaved
 	previousMode := savedInputMode
