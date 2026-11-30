@@ -5,8 +5,6 @@ package types
 import (
 	"errors"
 	"fmt"
-	"io"
-	"os"
 	"strings"
 	"sync"
 	"time"
@@ -19,22 +17,6 @@ import (
 
 // ErrEmptyCommand is returned when an empty command is passed to go-fuck.
 var ErrEmptyCommand = errors.New("empty command")
-
-// stdout is the writer used by CorrectedCommand.Run. It is replaceable in
-// tests.
-var stdout io.Writer = os.Stdout
-
-// SetStdout replaces the writer used for corrected commands. It is intended for
-// tests.
-func SetStdout(writer io.Writer) {
-	stdout = writer
-}
-
-// Stdout returns the writer used for corrected commands. It is intended for
-// tests.
-func Stdout() io.Writer {
-	return stdout
-}
 
 // Command is a command that should be fixed.
 type Command struct {
@@ -359,37 +341,4 @@ func sameSideEffect(a, b SideEffectFunc) bool {
 func (c *CorrectedCommand) String() string {
 	return fmt.Sprintf("CorrectedCommand(script=%s, rule=%s, side_effect=%t, priority=%d)",
 		c.Script, c.RuleName, c.SideEffect != nil, c.Priority)
-}
-
-// runnableScript returns the script that is executed in the shell.
-//
-// When the repeat setting is enabled, the script is followed by a second
-// go-fuck call that fixes the command again if it fails.
-func (c *CorrectedCommand) runnableScript() string {
-	if !conf.Current().Repeat {
-		return c.Script
-	}
-	debug := ""
-	if conf.Current().Debug {
-		debug = "--debug "
-	}
-	repeat := fmt.Sprintf("%s --repeat %s--force-command %s",
-		conf.Alias(), debug, shells.Current().Quote(c.Script))
-	return shells.Current().Or(c.Script, repeat)
-}
-
-// Run applies the side effect, updates the shell history and prints the
-// corrected command to standard output.
-func (c *CorrectedCommand) Run(oldCommand *Command) {
-	if c.SideEffect != nil {
-		if err := c.SideEffect(oldCommand, c.Script); err != nil {
-			logs.RuleFailed(c.Script, err)
-		}
-	}
-	if conf.Current().AlterHistory {
-		if err := shells.Current().PutToHistory(c.Script); err != nil {
-			logs.Exception("Can't update history", err)
-		}
-	}
-	fmt.Fprint(stdout, c.runnableScript())
 }

@@ -1,7 +1,6 @@
 package types
 
 import (
-	"bytes"
 	"strings"
 	"testing"
 )
@@ -19,15 +18,5 @@ func TestStringers(t *testing.T) {
 	rule.Priority = 5
 	if got := rule.String(); !strings.Contains(got, "example") || !strings.Contains(got, "priority=5") {
 		t.Fatalf("Rule.String() = %q", got)
-	}
-}
-
-func TestStdoutWriter(t *testing.T) {
-	previous := Stdout()
-	t.Cleanup(func() { SetStdout(previous) })
-	buffer := &bytes.Buffer{}
-	SetStdout(buffer)
-	if Stdout() != buffer {
-		t.Fatalf("Stdout() does not return the writer set with SetStdout")
 	}
 }
