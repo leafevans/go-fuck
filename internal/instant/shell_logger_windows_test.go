@@ -192,7 +192,7 @@ func TestLoggedShellWriterFailureDrainsOutput(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 			defer cancel()
 			sink := &failingSessionWriter{}
-			var out, log io.Writer = io.Discard, io.Discard
+			out, log := io.Discard, io.Discard
 			if which == "stdout" {
 				out = sink
 			} else {

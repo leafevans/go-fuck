@@ -52,6 +52,11 @@ jobs:
         run: go vet ./...
       - name: Test
         run: go test ./... -count=1
+      - name: Verify macOS terminal modes and PTY resize
+        if: runner.os == 'macOS'
+        run: |
+          go test ./internal/system -run '^Test(DisableEchoRestoresOriginalTerminal|GetKeyOnTerminal|GetKeyRestoresTerminalAfterReadError)$' -count=1 -v
+          go test ./internal/instant -run '^Test(MakeRawTerminalOnTerminal|RunLoggedShellRestoresTerminal|RunLoggedShellWindowSize)$' -count=1 -v
       - name: Check the PowerShell alias
         if: runner.os == 'Windows'
         shell: pwsh

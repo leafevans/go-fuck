@@ -4,10 +4,11 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/google/go-cmp/cmp"
 
 	"github.com/leafevans/go-fuck/v4/internal/conf"
 	"github.com/leafevans/go-fuck/v4/internal/consts"
@@ -37,8 +38,8 @@ func TestUnknownRuleSettings(t *testing.T) {
 		`priority "priority-typo"`,
 		`rules "git_pushh"`,
 	}
-	if got := unknownRuleSettings(settings); !reflect.DeepEqual(got, want) {
-		t.Fatalf("unknownRuleSettings() = %q, want %q", got, want)
+	if diff := cmp.Diff(want, unknownRuleSettings(settings)); diff != "" {
+		t.Fatalf("unknownRuleSettings() mismatch (-want +got):\n%s", diff)
 	}
 }
 
@@ -77,8 +78,8 @@ func TestConflictingRuleSettings(t *testing.T) {
 	excludedSettings.Rules = []string{consts.AllEnabled, "git_push"}
 	got := conflictingRuleSettings(excludedSettings)
 	want := []string{`rules "git_push" also appears in exclude_rules`}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("conflictingRuleSettings() = %q, want %q", got, want)
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Fatalf("conflictingRuleSettings() mismatch (-want +got):\n%s", diff)
 	}
 
 	prioritySettings := conf.Default()
@@ -86,8 +87,8 @@ func TestConflictingRuleSettings(t *testing.T) {
 	prioritySettings.Priority = map[string]int{"git_push": 10}
 	got = conflictingRuleSettings(prioritySettings)
 	want = []string{`priority "git_push" is ignored because the rule is excluded`}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("conflictingRuleSettings() = %q, want %q", got, want)
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Fatalf("conflictingRuleSettings() mismatch (-want +got):\n%s", diff)
 	}
 
 	disabledSettings := conf.Default()
@@ -95,8 +96,8 @@ func TestConflictingRuleSettings(t *testing.T) {
 	disabledSettings.Priority = map[string]int{"git_push": 10}
 	got = conflictingRuleSettings(disabledSettings)
 	want = []string{`priority "git_push" is ignored because the rule is not enabled`}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("conflictingRuleSettings() = %q, want %q", got, want)
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Fatalf("conflictingRuleSettings() mismatch (-want +got):\n%s", diff)
 	}
 
 	enabledSettings := conf.Default()
@@ -116,8 +117,8 @@ func TestPriorityConflictsSortedAndDeduplicated(t *testing.T) {
 		`priority "git_push" is ignored because the rule is not enabled`,
 	}
 	for range 20 {
-		if got := conflictingRuleSettings(settings); !reflect.DeepEqual(got, want) {
-			t.Fatalf("got %q, want %q", got, want)
+		if diff := cmp.Diff(want, conflictingRuleSettings(settings)); diff != "" {
+			t.Fatalf("conflictingRuleSettings() mismatch (-want +got):\n%s", diff)
 		}
 	}
 }
@@ -132,8 +133,8 @@ func TestConflictingRuleSettingsMixedEntries(t *testing.T) {
 		`rules "git_commit_add" also appears in exclude_rules`,
 		`rules "git_push" also appears in exclude_rules`,
 	}
-	if got := conflictingRuleSettings(settings); !reflect.DeepEqual(got, want) {
-		t.Fatalf("conflictingRuleSettings() = %q, want %q", got, want)
+	if diff := cmp.Diff(want, conflictingRuleSettings(settings)); diff != "" {
+		t.Fatalf("conflictingRuleSettings() mismatch (-want +got):\n%s", diff)
 	}
 }
 
@@ -158,8 +159,8 @@ func TestPriorityDiagnosticsAgreeWithRuleSelection(t *testing.T) {
 					selected = append(selected, rule.Name)
 				}
 			}
-			if !reflect.DeepEqual(selected, tc.want) {
-				t.Fatalf("selected priority rules = %q, want %q", selected, tc.want)
+			if diff := cmp.Diff(tc.want, selected); diff != "" {
+				t.Fatalf("selected priority rules mismatch (-want +got):\n%s", diff)
 			}
 			warnings := conflictingRuleSettings(settings)
 			for name := range settings.Priority {

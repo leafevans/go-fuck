@@ -2,8 +2,9 @@ package specific
 
 import (
 	"errors"
-	"reflect"
 	"testing"
+
+	"github.com/google/go-cmp/cmp"
 )
 
 // npm6ScriptOutput is the script list of npm 6.
@@ -37,8 +38,8 @@ func TestParseNpmScripts(t *testing.T) {
 	}
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			if got := parseNpmScripts(testCase.output); !reflect.DeepEqual(got, testCase.want) {
-				t.Fatalf("parseNpmScripts() = %q, want %q", got, testCase.want)
+			if diff := cmp.Diff(testCase.want, parseNpmScripts(testCase.output)); diff != "" {
+				t.Fatalf("parseNpmScripts() mismatch (-want +got):\n%s", diff)
 			}
 		})
 	}
@@ -64,24 +65,24 @@ func TestNpmScripts(t *testing.T) {
 	t.Run("reads the npm list", func(t *testing.T) {
 		stubNpmRunScript(t, npm11ScriptOutput, nil)
 		stubPackageScripts(t, []string{"from-package-json"})
-		if got := npmScripts(); !reflect.DeepEqual(got, []string{"test", "build"}) {
-			t.Fatalf("npmScripts() = %q, want the npm list", got)
+		if diff := cmp.Diff([]string{"test", "build"}, npmScripts()); diff != "" {
+			t.Fatalf("npmScripts() mismatch (-want +got):\n%s", diff)
 		}
 	})
 
 	t.Run("falls back for a failing npm", func(t *testing.T) {
 		stubNpmRunScript(t, "", errors.New("npm is missing"))
 		stubPackageScripts(t, []string{"build", "test"})
-		if got := npmScripts(); !reflect.DeepEqual(got, []string{"build", "test"}) {
-			t.Fatalf("npmScripts() = %q, want the package.json scripts", got)
+		if diff := cmp.Diff([]string{"build", "test"}, npmScripts()); diff != "" {
+			t.Fatalf("npmScripts() mismatch (-want +got):\n%s", diff)
 		}
 	})
 
 	t.Run("falls back for an unknown output format", func(t *testing.T) {
 		stubNpmRunScript(t, "something new\n", nil)
 		stubPackageScripts(t, []string{"lint"})
-		if got := npmScripts(); !reflect.DeepEqual(got, []string{"lint"}) {
-			t.Fatalf("npmScripts() = %q, want the package.json scripts", got)
+		if diff := cmp.Diff([]string{"lint"}, npmScripts()); diff != "" {
+			t.Fatalf("npmScripts() mismatch (-want +got):\n%s", diff)
 		}
 	})
 }

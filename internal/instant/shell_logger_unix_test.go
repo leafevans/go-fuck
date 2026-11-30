@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
@@ -26,7 +25,9 @@ func TestRunLoggedShell(t *testing.T) {
 
 	dir := t.TempDir()
 	wrapper := filepath.Join(dir, "shell")
-	script := "#!/bin/sh\nexec " + bash + " --noprofile --norc -i\n"
+	// macOS /bin/sh is Bash, which clears an inherited PS1 when starting a
+	// noninteractive script. Set the marked prompt after that startup.
+	script := "#!/bin/sh\nexport PS1='" + consts.UserCommandMark + "$ '\nexec " + bash + " --noprofile --norc -i\n"
 	if err := os.WriteFile(wrapper, []byte(script), 0o755); err != nil {
 		t.Fatalf("write shell wrapper: %v", err)
 	}
@@ -38,7 +39,6 @@ func TestRunLoggedShell(t *testing.T) {
 	}
 	defer logFile.Close()
 
-	t.Setenv("PS1", consts.UserCommandMark+"$ ")
 	t.Setenv("TERM", "dumb")
 	t.Setenv("HISTFILE", filepath.Join(dir, "history"))
 
@@ -75,7 +75,7 @@ func TestRunLoggedShell(t *testing.T) {
 
 	output, ok := LastOutput(logPath, "echo instant-output")
 	if !ok || !strings.Contains(output, "instant-output") {
-		t.Fatalf("LastOutput() = %q, %t, want instant-output, true", output, ok)
+		t.Fatalf("LastOutput() = %q, %t, want instant-output, true; terminal log: %q", output, ok, data)
 	}
 }
 
@@ -89,7 +89,9 @@ func TestRunLoggedShellMultilineCommand(t *testing.T) {
 
 	dir := t.TempDir()
 	wrapper := filepath.Join(dir, "shell")
-	script := "#!/bin/sh\nexec " + bash + " --noprofile --norc -i\n"
+	// macOS /bin/sh is Bash, which clears an inherited PS1 when starting a
+	// noninteractive script. Set the marked prompt after that startup.
+	script := "#!/bin/sh\nexport PS1='" + consts.UserCommandMark + "$ '\nexec " + bash + " --noprofile --norc -i\n"
 	if err := os.WriteFile(wrapper, []byte(script), 0o755); err != nil {
 		t.Fatalf("write shell wrapper: %v", err)
 	}
@@ -101,7 +103,6 @@ func TestRunLoggedShellMultilineCommand(t *testing.T) {
 	}
 	defer logFile.Close()
 
-	t.Setenv("PS1", consts.UserCommandMark+"$ ")
 	t.Setenv("TERM", "dumb")
 	t.Setenv("HISTFILE", filepath.Join(dir, "history"))
 
@@ -123,7 +124,8 @@ func TestRunLoggedShellMultilineCommand(t *testing.T) {
 
 	output, ok := LastOutput(logPath, "if true; then\necho instant-multiline\nfi")
 	if !ok || !strings.Contains(output, "instant-multiline") {
-		t.Fatalf("LastOutput() = %q, %t, want the multi-line command output", output, ok)
+		data, err := os.ReadFile(logPath)
+		t.Fatalf("LastOutput() = %q, %t, want the multi-line command output; terminal log: %q (read error: %v)", output, ok, data, err)
 	}
 }
 
@@ -232,45 +234,6 @@ func TestRunLoggedShellSignalExit(t *testing.T) {
 	}
 	if code != 1 {
 		t.Fatalf("runLoggedShell() = %d, want 1 for a signalled shell", code)
-	}
-}
-
-// TestMakeRawClearsTerminalAttributes covers makeRaw.
-func TestMakeRawClearsTerminalAttributes(t *testing.T) {
-	const (
-		inputFlags = syscall.IGNBRK | syscall.BRKINT | syscall.PARMRK | syscall.ISTRIP |
-			syscall.INLCR | syscall.IGNCR | syscall.ICRNL | syscall.IXON
-		outputFlags = syscall.OPOST
-		localFlags  = syscall.ECHO | syscall.ECHONL | syscall.ICANON | syscall.ISIG | syscall.IEXTEN
-		controlFlag = syscall.CSIZE | syscall.PARENB
-	)
-	state := syscall.Termios{
-		Iflag: inputFlags,
-		Oflag: outputFlags,
-		Lflag: localFlags,
-		Cflag: controlFlag,
-	}
-	raw := makeRaw(&state)
-	if raw.Iflag&inputFlags != 0 {
-		t.Fatalf("makeRaw() Iflag = %#x, want the input flags cleared", raw.Iflag)
-	}
-	if raw.Oflag&outputFlags != 0 {
-		t.Fatalf("makeRaw() Oflag = %#x, want the output flags cleared", raw.Oflag)
-	}
-	if raw.Lflag&localFlags != 0 {
-		t.Fatalf("makeRaw() Lflag = %#x, want the local flags cleared", raw.Lflag)
-	}
-	if raw.Cflag&syscall.PARENB != 0 {
-		t.Fatalf("makeRaw() Cflag = %#x, want the parity flag cleared", raw.Cflag)
-	}
-	if raw.Cflag&syscall.CSIZE != syscall.CS8 {
-		t.Fatalf("makeRaw() Cflag = %#x, want the 8 bit character size", raw.Cflag)
-	}
-	if raw.Cc[syscall.VMIN] != 1 || raw.Cc[syscall.VTIME] != 0 {
-		t.Fatalf("makeRaw() Cc = %v, want VMIN 1 and VTIME 0", raw.Cc)
-	}
-	if state.Iflag&inputFlags != inputFlags {
-		t.Fatal("makeRaw() modified the input state")
 	}
 }
 

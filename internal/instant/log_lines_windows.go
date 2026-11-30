@@ -5,8 +5,8 @@ package instant
 import (
 	"strconv"
 	"strings"
-	"unicode"
-	"unicode/utf8"
+
+	"github.com/rivo/uniseg"
 )
 
 // conPTYSizeRecord is the magic prefix of a terminal size record. The Windows
@@ -72,30 +72,50 @@ func logLines(data string) []string {
 			index++
 		case character < 0x20 || character == 0x7f:
 			index++
-		case character < 0x7f:
-			// A run of printable ASCII takes the bulk path instead of the
-			// generic rune handling.
-			end := index + 1
-			for end < len(data) && data[end] >= 0x20 && data[end] < 0x7f {
-				end++
-			}
-			terminal.putASCII(data[index:end])
-			index = end
 		default:
-			character, size := utf8.DecodeRuneInString(data[index:])
-			if character == utf8.RuneError && size == 1 {
-				index++
-				continue
-			}
-			terminal.put(character)
-			index += size
+			text, end := printableText(data, index)
+			terminal.putText(text)
+			index = end
 		}
 	}
 	return terminal.lines()
 }
 
+// printableText reads text through SGR (styling does not break a grapheme).
+// All other controls, including cursor movement and resize records, are hard
+// boundaries. The common case returns a slice without copying.
+func printableText(data string, start int) (string, int) {
+	var styled strings.Builder
+	part, index := start, start
+	for index < len(data) {
+		if data[index] >= 0x20 && data[index] != 0x7f {
+			index++
+			continue
+		}
+		if data[index] == 0x1b && index+1 < len(data) && data[index+1] == '[' {
+			end := index + 2
+			for end < len(data) && (data[end] >= '0' && data[end] <= '9' || data[end] == ';' || data[end] == ':') {
+				end++
+			}
+			if end < len(data) && data[end] == 'm' {
+				styled.WriteString(data[part:index])
+				index, part = end+1, end+1
+				continue
+			}
+		}
+		break
+	}
+	if part == start {
+		return data[start:index], index
+	}
+	styled.WriteString(data[part:index])
+	return styled.String(), index
+}
+
 // screenLine is one row of the rendered screen.
-type screenLine []rune
+// Each head holds a complete grapheme; empty strings are its continuation cells.
+// A literal space is an unoccupied column, never a continuation.
+type screenLine []string
 
 // terminal is the minimal screen model used to render the ConPTY output.
 type terminal struct {
@@ -170,83 +190,69 @@ func (t *terminal) resize(columns, rows int) {
 	}
 }
 
-// continuationCell marks the second column of a wide (double width)
-// character. It is never part of the rendered text.
-const continuationCell rune = 0
+// continuationCell marks every column after a grapheme's head, not just the
+// second column: uniseg also defines three- and four-column graphemes.
+const continuationCell = ""
 
-// wideRanges lists the East Asian wide and fullwidth rune ranges that occupy
-// two terminal columns.
-var wideRanges = [][2]rune{
-	{0x1100, 0x115F},
-	{0x2329, 0x232A},
-	{0x2E80, 0x303E},
-	{0x3041, 0x33FF},
-	{0x3400, 0x4DBF},
-	{0x4E00, 0x9FFF},
-	{0xA000, 0xA4CF},
-	{0xA960, 0xA97F},
-	{0xAC00, 0xD7A3},
-	{0xF900, 0xFAFF},
-	{0xFE10, 0xFE19},
-	{0xFE30, 0xFE6F},
-	{0xFF00, 0xFF60},
-	{0xFFE0, 0xFFE6},
-	{0x1B000, 0x1B2FF},
-	{0x1F300, 0x1F64F},
-	{0x1F680, 0x1F6FF},
-	{0x1F900, 0x1F9FF},
-	{0x1FA70, 0x1FAFF},
-	{0x20000, 0x2FFFD},
-	{0x30000, 0x3FFFD},
-}
-
-// runeWidth returns the number of terminal columns that character occupies.
-func runeWidth(character rune) int {
-	// Terminal output is mostly printable ASCII, so it takes the fast path
-	// without the Unicode category and wide range lookups.
-	if character >= 0x20 && character < 0x7f {
-		return 1
-	}
-	// The zero width space (0x200B) is part of the user command mark that the
-	// log reader looks for, so it keeps its own cell instead of being dropped.
-	if character < 0x20 || character == 0x200C || character == 0x200D ||
-		character == 0xFEFF {
-		return 0
-	}
-	if unicode.In(character, unicode.Mn, unicode.Me) {
-		return 0
-	}
-	for _, wide := range wideRanges {
-		if character >= wide[0] && character <= wide[1] {
-			return 2
-		}
-	}
-	return 1
-}
-
-// put writes a printable character at the cursor and advances it.
-//
-// Wide characters occupy two columns: the character itself and a continuation
-// cell, so cursor positions after CJK or emoji text line up with what the
-// terminal actually displayed.
-func (t *terminal) put(character rune) {
-	width := runeWidth(character)
-	if width == 0 {
+// putText segments printable text while retaining the ASCII append fast path.
+// Leave the final ASCII byte for uniseg when non-ASCII follows it: that byte
+// may be the base of a combining or variation-selector cluster.
+func (t *terminal) putText(text string) {
+	if printableASCIIEnd(text) == len(text) {
+		t.putASCII(text)
 		return
 	}
-	if t.cursorX >= t.columns || width == 2 && t.cursorX+1 >= t.columns {
+	// Remove malformed bytes before segmentation: they must not split a base
+	// from its combining mark, variation selector, or ZWJ continuation.
+	text = strings.ToValidUTF8(text, "")
+	state := -1
+	for len(text) > 0 {
+		end := printableASCIIEnd(text)
+		if end == len(text) {
+			t.putASCII(text)
+			return
+		}
+		if end > 1 {
+			t.putASCII(text[:end-1])
+			text = text[end-1:]
+			state = -1
+		}
+		cluster, rest, width, nextState := uniseg.FirstGraphemeClusterInString(text, state)
+		state = nextState
+		// U+200B is a synthetic command marker in the capture protocol. It
+		// deliberately keeps its own cell, unlike ordinary zero-width text.
+		if cluster == "\u200b" {
+			width = 1
+		}
+		t.putCluster(cluster, width)
+		text = rest
+	}
+}
+
+// put is used for individual printable characters such as tab padding.
+func (t *terminal) put(character rune) {
+	t.putText(string(character))
+}
+
+// putCluster writes one indivisible grapheme, repairing overwritten cells.
+// A grapheme wider than the viewport is retained intact on its own row.
+func (t *terminal) putCluster(cluster string, width int) {
+	if width == 0 {
+		// There is no base at this control boundary to attach it to.
+		return
+	}
+	if t.cursorX >= t.columns || t.cursorX > 0 && t.cursorX+width > t.columns {
 		t.wrapped[t.cursorY] = true
 		t.cursorX = 0
 		t.lineFeed()
 	}
 	line := ensureCells(t.screen[t.cursorY], t.cursorX+width)
-	blankCell(line, t.cursorX)
-	if width == 2 {
-		blankCell(line, t.cursorX+1)
+	for column := t.cursorX; column < t.cursorX+width; column++ {
+		blankCell(line, column)
 	}
-	line[t.cursorX] = character
-	if width == 2 {
-		line[t.cursorX+1] = continuationCell
+	line[t.cursorX] = cluster
+	for column := t.cursorX + 1; column < t.cursorX+width; column++ {
+		line[column] = continuationCell
 	}
 	t.screen[t.cursorY] = line
 	t.cursorX += width
@@ -266,46 +272,47 @@ func (t *terminal) putASCII(data string) {
 		}
 		line := t.screen[t.cursorY]
 		if t.cursorX == len(line) {
-			t.screen[t.cursorY] = append(line, rune(data[index]))
+			t.screen[t.cursorY] = append(line, data[index:index+1])
 			t.cursorX++
 			continue
 		}
-		t.put(rune(data[index]))
+		t.putCluster(data[index:index+1], 1)
 	}
 }
 
 // ensureCells grows line to at least length cells.
 func ensureCells(line screenLine, length int) screenLine {
 	for len(line) < length {
-		line = append(line, ' ')
+		line = append(line, " ")
 	}
 	return line
 }
 
-// blankCell blanks one cell and repairs the other half of a wide character
-// that would otherwise be orphaned.
+// blankCell clears the whole grapheme owning index, including all of its
+// continuation cells. Ownership is relative, so column insert/delete can move
+// intact clusters without rewriting per-cell metadata.
 func blankCell(line screenLine, index int) {
 	if index < 0 || index >= len(line) {
 		return
 	}
-	if line[index] == continuationCell {
-		if index > 0 {
-			line[index-1] = ' '
-		}
-		line[index] = ' '
-		return
+	start := index
+	for start > 0 && line[start] == continuationCell {
+		start--
 	}
-	if runeWidth(line[index]) == 2 && index+1 < len(line) {
-		line[index+1] = ' '
+	end := start + 1
+	for end < len(line) && line[end] == continuationCell {
+		end++
 	}
-	line[index] = ' '
+	for column := start; column < end; column++ {
+		line[column] = " "
+	}
 }
 
 // tab advances the cursor to the next tab stop.
 func (t *terminal) tab() {
-	next := (t.cursorX/8 + 1) * 8
-	for t.cursorX < next {
-		t.put(' ')
+	padding := 8 - t.cursorX%8
+	for range padding {
+		t.putCluster(" ", 1)
 	}
 }
 
@@ -326,8 +333,18 @@ func (t *terminal) scroll() {
 	}
 	t.history = append(t.history, lineText(t.screen[0]))
 	t.historyWrapped = append(t.historyWrapped, t.wrapped[0])
+	// The text has been copied into history, so the retired row buffer can
+	// back the next output row instead of allocating one cell slice per line.
+	retired := t.screen[0]
+	if cap(retired)/2 > t.columns {
+		// An oversized grapheme or an earlier wider viewport must not make
+		// every subsequent short line clear a disproportionately large row.
+		retired = nil
+	} else {
+		clear(retired[:cap(retired)])
+	}
 	copy(t.screen, t.screen[1:])
-	t.screen[len(t.screen)-1] = nil
+	t.screen[len(t.screen)-1] = retired[:0]
 	copy(t.wrapped, t.wrapped[1:])
 	t.wrapped[len(t.wrapped)-1] = false
 }
@@ -349,13 +366,17 @@ func (t *terminal) lines() []string {
 
 	joined := make([]string, 0, len(lines))
 	for index := 0; index < len(lines); index++ {
-		var builder strings.Builder
-		builder.WriteString(lines[index])
-		for index+1 < len(lines) && wrapsToNextRow(lines[index], wrapped[index], t.columns) {
-			index++
-			builder.WriteString(lines[index])
+		line := lines[index]
+		if index+1 < len(lines) && wrapsToNextRow(line, wrapped[index], t.columns) {
+			var builder strings.Builder
+			builder.WriteString(line)
+			for index+1 < len(lines) && wrapsToNextRow(lines[index], wrapped[index], t.columns) {
+				index++
+				builder.WriteString(lines[index])
+			}
+			line = builder.String()
 		}
-		joined = append(joined, builder.String())
+		joined = append(joined, line)
 	}
 	for len(joined) > 0 && joined[len(joined)-1] == "" {
 		joined = joined[:len(joined)-1]
@@ -364,19 +385,35 @@ func (t *terminal) lines() []string {
 }
 
 // cellWidth returns the number of terminal columns that text occupies.
-func cellWidth(text string) int {
-	width := 0
-	for index := 0; index < len(text); {
-		if character := text[index]; character >= 0x20 && character < 0x7f {
-			width++
-			index++
-			continue
+func cellWidth(text string) (width int) {
+	state := -1
+	for len(text) > 0 {
+		end := printableASCIIEnd(text)
+		if end == len(text) {
+			return width + end
 		}
-		character, size := utf8.DecodeRuneInString(text[index:])
-		width += runeWidth(character)
-		index += size
+		if end > 1 {
+			width += end - 1
+			text = text[end-1:]
+			state = -1
+		}
+		cluster, rest, columns, nextState := uniseg.FirstGraphemeClusterInString(text, state)
+		width += columns
+		if cluster == "\u200b" {
+			width++
+		}
+		text, state = rest, nextState
 	}
 	return width
+}
+
+// printableASCIIEnd leaves Unicode segmentation and width to uniseg.
+func printableASCIIEnd(text string) int {
+	end := 0
+	for end < len(text) && text[end] >= 0x20 && text[end] < 0x7f {
+		end++
+	}
+	return end
 }
 
 // wrapsToNextRow reports whether the rendered row continues on the next row.
@@ -395,15 +432,11 @@ func wrapsToNextRow(line string, wrapped bool, columns int) bool {
 // lineText returns the text of a screen line without the continuation cells
 // of wide characters and the trailing blanks.
 func lineText(line screenLine) string {
-	var b strings.Builder
-	b.Grow(len(line))
-	for _, character := range line {
-		if character == continuationCell {
-			continue
-		}
-		b.WriteRune(character)
+	if len(line) == 1 {
+		// Join returns a single element unchanged; do not retain the input log.
+		return strings.Clone(strings.TrimRight(line[0], " "))
 	}
-	return strings.TrimRight(b.String(), " ")
+	return strings.TrimRight(strings.Join(line, ""), " ")
 }
 
 // escape consumes an escape sequence starting at index and returns the index
@@ -626,7 +659,10 @@ func (t *terminal) truncateLine(row, column int) {
 		return
 	}
 	line := t.screen[row]
-	if column < len(line) {
+	if column >= 0 && column < len(line) {
+		if line[column] == continuationCell {
+			blankCell(line, column)
+		}
 		t.screen[row] = line[:column]
 	}
 }
@@ -638,7 +674,7 @@ func (t *terminal) blankLine(row, column int) {
 	}
 	line := t.screen[row]
 	for index := 0; index <= column && index < len(line); index++ {
-		line[index] = ' '
+		blankCell(line, index)
 	}
 }
 
@@ -649,7 +685,7 @@ func (t *terminal) eraseCharacters(count int) {
 	}
 	line := t.screen[t.cursorY]
 	for index := t.cursorX; index < t.cursorX+count && index < len(line); index++ {
-		line[index] = ' '
+		blankCell(line, index)
 	}
 }
 
@@ -663,6 +699,12 @@ func (t *terminal) deleteCharacters(count int) {
 		return
 	}
 	end := min(t.cursorX+count, len(line))
+	if line[t.cursorX] == continuationCell {
+		blankCell(line, t.cursorX)
+	}
+	if end < len(line) && line[end] == continuationCell {
+		blankCell(line, end)
+	}
 	t.screen[t.cursorY] = append(line[:t.cursorX], line[end:]...)
 }
 
@@ -672,9 +714,12 @@ func (t *terminal) insertCharacters(count int) {
 		return
 	}
 	line := t.screen[t.cursorY]
+	if line[t.cursorX] == continuationCell {
+		blankCell(line, t.cursorX)
+	}
 	blanks := make(screenLine, count)
 	for index := range blanks {
-		blanks[index] = ' '
+		blanks[index] = " "
 	}
 	// Build a new line: appending to line[:cursorX] in place would overwrite
 	// the characters that are about to be shifted to the right.

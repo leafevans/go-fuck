@@ -47,6 +47,7 @@ archives:
       - CONTRIBUTING.md
       - PORTING.md
       - LICENSE
+      - THIRD_PARTY_NOTICES.md
       - scripts/fuck.bat
       - scripts/fuck.ps1
 

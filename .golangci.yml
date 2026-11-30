@@ -1,9 +1,8 @@
 # golangci-lint configuration for go-fuck.
 #
-# go-fuck only uses the Go standard library, so a compact, strict set of
-# linters is enough: correctness (errcheck, govet, ineffassign, staticcheck,
-# unused), spelling (misspell) and a focused part of revive for the conventions
-# documented in CONTRIBUTING.md.
+# A compact, strict set of linters covers correctness (errcheck, govet,
+# ineffassign, staticcheck, unused), spelling (misspell) and a focused part of
+# revive for the conventions documented in CONTRIBUTING.md.
 
 version: "2"
 

@@ -116,6 +116,7 @@ func TestFormula(t *testing.T) {
 	formulaText := formula(rel)
 	for _, want := range []string{
 		"version \"0.2.0\"",
+		`doc.install "THIRD_PARTY_NOTICES.md"`,
 		"go-fuck_0.2.0_darwin_arm64.tar.gz",
 		testHash(0),
 		testHash(3),
@@ -156,6 +157,7 @@ func TestAURPKGBUILD(t *testing.T) {
 		"arch=('x86_64')",
 		"sha256sums=('" + checksum + "')",
 		"archive/refs/tags/v$pkgver.tar.gz",
+		`install -Dm644 THIRD_PARTY_NOTICES.md "$pkgdir/usr/share/licenses/$pkgname/THIRD_PARTY_NOTICES.md"`,
 	} {
 		if !strings.Contains(pkgbuild, want) {
 			t.Fatalf("AUR PKGBUILD does not contain %q:\n%s", want, pkgbuild)
