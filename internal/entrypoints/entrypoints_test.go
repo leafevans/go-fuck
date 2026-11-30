@@ -112,6 +112,14 @@ func TestMainVerboseVersion(t *testing.T) {
 	}
 }
 
+func TestMainVerboseRequiresVersion(t *testing.T) {
+	resetEntrypointsState(t)
+	code, stdout, stderr := runMain(t, "go-fuck", "--verbose")
+	if code == 0 || stdout != "" || !strings.Contains(stderr, "requires argument --version") {
+		t.Fatalf("standalone verbose: exit %d, stdout %q, stderr %q", code, stdout, stderr)
+	}
+}
+
 func TestMainHelp(t *testing.T) {
 	resetEntrypointsState(t)
 	code, stdout, stderr := runMain(t, "go-fuck", "--help")
