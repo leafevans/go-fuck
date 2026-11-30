@@ -350,7 +350,7 @@ func TestPowerShellUpdater(t *testing.T) {
 							}
 						}
 						if tc.name == "wsl-timeout" {
-							for _, want := range []string{"--exec uname -m", "--exec bash -c", "sha256sum --check", "go-fuck $version using Go"} {
+							for _, want := range []string{"--exec uname -m", "--exec bash -c", "sha256sum --check", "go-fuck $version\"|\"go-fuck $version using Go"} {
 								if !strings.Contains(string(data), want) {
 									t.Errorf("WSL fallback input missing %q: %s", want, data)
 								}

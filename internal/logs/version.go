@@ -3,15 +3,12 @@ package logs
 import (
 	"fmt"
 	"io"
-	"math"
 	"os"
-	"strings"
-	"unicode/utf8"
 
 	"github.com/leafevans/go-fuck/v4/internal/consts"
 )
 
-// VersionInfo describes the build and environment printed by --version.
+// VersionInfo describes the build and environment printed by --version --verbose.
 type VersionInfo struct {
 	// Version is the go-fuck version.
 	Version string
@@ -37,23 +34,37 @@ type VersionInfo struct {
 	Module string
 }
 
-// PrintVersion prints the version banner to w.
-//
-// A plain one line version is printed when the output is not a terminal, so
-// scripts, pipes and tests keep the previous behavior. Interactive terminals
-// get a compact colored banner; verbose adds the config, instant mode, fzf and
-// alias details.
+// PrintVersion prints a compact version line, with details only on request.
 func PrintVersion(w io.Writer, info VersionInfo, verbose bool) {
-	if !IsTerminal(w) {
-		fmt.Fprint(w, VersionLine(info.Version, info.GoVersion, info.Shell))
-		return
-	}
-	fmt.Fprint(w, renderBanner(info, verbose))
+	printVersion(w, NewRenderer(w), info, verbose)
 }
 
-// VersionLine returns the plain one-line version summary.
-func VersionLine(version, goVersion, shellInfo string) string {
-	return fmt.Sprintf("%s %s using Go %s and %s\n", consts.AppName, version, goVersion, shellInfo)
+func printVersion(w io.Writer, renderer Renderer, info VersionInfo, verbose bool) {
+	fmt.Fprintln(w, renderer.Strong(consts.AppName)+" "+renderer.Accent(info.Version))
+	if !verbose {
+		return
+	}
+	fmt.Fprintln(w)
+	fzf := "not installed"
+	if info.Fzf {
+		fzf = "installed"
+	}
+	for _, field := range []struct{ label, value string }{
+		{"Built with", info.GoVersion},
+		{"Platform", info.Platform},
+		{"Shell", info.Shell},
+		{"Rules", fmt.Sprint(info.Rules)},
+		{"Config", info.ConfigPath},
+		{"Instant", info.InstantMode},
+		{"fzf", fzf},
+		{"Alias", info.Alias},
+		{"Binary", info.Executable},
+		{"Module", info.Module},
+	} {
+		if field.value != "" {
+			fmt.Fprintln(w, renderer.Field(field.label, " "+field.value))
+		}
+	}
 }
 
 // IsTerminal reports whether w is a character device such as a terminal.
@@ -67,126 +78,4 @@ func IsTerminal(w io.Writer) bool {
 		return false
 	}
 	return info.Mode()&os.ModeCharDevice != 0
-}
-
-// logoGradient contains the stops of the horizontal logo gradient.
-var logoGradient = []rgb{
-	{red: 153, green: 27, blue: 27},  // dark red
-	{red: 234, green: 88, blue: 12},  // orange
-	{red: 251, green: 191, blue: 36}, // amber
-}
-
-// gradientColor returns the color at position t of the logo gradient.
-func gradientColor(t float64) rgb {
-	t = min(max(t, 0), 1)
-	position := t * float64(len(logoGradient)-1)
-	index := int(position)
-	if index >= len(logoGradient)-1 {
-		return logoGradient[len(logoGradient)-1]
-	}
-	fraction := position - float64(index)
-	from, to := logoGradient[index], logoGradient[index+1]
-	interpolate := func(a, b int) int {
-		return int(math.Round(float64(a) + float64(b-a)*fraction))
-	}
-	return rgb{
-		red:   interpolate(from.red, to.red),
-		green: interpolate(from.green, to.green),
-		blue:  interpolate(from.blue, to.blue),
-	}
-}
-
-// renderLogo renders the logo with a horizontal color gradient.
-func renderLogo(lines []string, profile colorProfile) string {
-	if profile == colorProfileNone {
-		return strings.Join(lines, newline) + newline
-	}
-
-	width := 0
-	for _, line := range lines {
-		width = max(width, utf8.RuneCountInString(line))
-	}
-
-	var b strings.Builder
-	for _, line := range lines {
-		if profile == colorProfileANSI {
-			b.WriteString(styleBright)
-			b.WriteString(foreRed)
-			b.WriteString(line)
-			b.WriteString(styleReset)
-			b.WriteString(newline)
-			continue
-		}
-		b.WriteString(styleBright)
-		for index, character := range []rune(line) {
-			position := 0.0
-			if width > 1 {
-				position = float64(index) / float64(width-1)
-			}
-			b.WriteString(profile.sequence(gradientColor(position), foreRed))
-			b.WriteRune(character)
-		}
-		b.WriteString(styleReset)
-		b.WriteString(newline)
-	}
-	return b.String()
-}
-
-// renderBanner renders the colored version banner.
-func renderBanner(info VersionInfo, verbose bool) string {
-	profile := detectColorProfile()
-
-	logo := []string{
-		"   ██████╗  ██████╗     ███████╗██╗   ██╗ ██████╗██╗  ██╗",
-		"  ██╔════╝ ██╔═══██╗    ██╔════╝██║   ██║██╔════╝██║ ██╔╝",
-		"  ██║  ███╗██║   ██║    █████╗  ██║   ██║██║     █████╔╝",
-		"  ██║   ██║██║   ██║    ██╔══╝  ██║   ██║██║     ██╔═██╗",
-		"  ╚██████╔╝╚██████╔╝    ██║     ╚██████╔╝╚██████╗██║  ██╗",
-		"   ╚═════╝  ╚═════╝     ╚═╝      ╚═════╝  ╚═════╝╚═╝  ╚═╝",
-	}
-
-	var b strings.Builder
-	b.WriteString(renderLogo(logo, profile))
-	b.WriteString(newline)
-
-	b.WriteString(strong(consts.AppName))
-	b.WriteString(" ")
-	b.WriteString(accent(info.Version))
-	b.WriteString(muted("  thefuck in Go"))
-	b.WriteString(newline)
-
-	line := func(left, right string) {
-		b.WriteString(left)
-		b.WriteString(muted("  " + separatorSymbol + "  "))
-		b.WriteString(right)
-		b.WriteString(newline)
-	}
-	line("Go "+info.GoVersion, info.Platform)
-	line("Shell "+info.Shell, fmt.Sprintf("%d rules", info.Rules))
-	line("Home", "https://github.com/leafevans/go-fuck")
-
-	if verbose {
-		b.WriteString(newline)
-		field := func(label, value string) {
-			b.WriteString(muted(fmt.Sprintf("%-10s", label)))
-			b.WriteString(value)
-			b.WriteString(newline)
-		}
-		field("Config", info.ConfigPath)
-		field("Instant", info.InstantMode)
-		if info.Fzf {
-			field("fzf", "installed")
-		} else {
-			field("fzf", "not installed")
-		}
-		field("Alias", info.Alias)
-		if info.Executable != "" {
-			field("Exe", info.Executable)
-		}
-		if info.Module != "" {
-			field("Module", info.Module)
-		}
-	}
-
-	return b.String()
 }

@@ -228,7 +228,7 @@ jobs:
             throw "Scoop did not install go-fuck.exe"
           }
           $version = (& $goFuck --version 2>&1 | Out-String).Trim()
-          if ($version -notmatch "^go-fuck $([regex]::Escape($expected)) using Go ") {
+          if ($version -cne "go-fuck $expected" -and $version -notmatch "^go-fuck $([regex]::Escape($expected)) using Go ") {
             throw "unexpected Scoop binary version: $version"
           }
           Write-Host $version

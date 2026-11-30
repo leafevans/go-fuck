@@ -283,7 +283,7 @@ staged=$(mktemp "$install_dir/.go-fuck.XXXXXX")
 install -m 755 "$tmp/go-fuck" "$staged"
 actual=$("$staged" --version 2>&1)
 case "$actual" in
-  "go-fuck $version using Go "*) ;;
+  "go-fuck $version"|"go-fuck $version using Go "*) ;;
   *)
     echo "update-go-fuck: new binary reported unexpected version: $actual" >&2
     exit 1

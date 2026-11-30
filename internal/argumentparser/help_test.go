@@ -12,7 +12,7 @@ func TestPlainHelp(t *testing.T) {
 	if strings.Contains(help, "\x1b[") {
 		t.Fatalf("plain help contains escape sequences: %q", help)
 	}
-	for _, want := range []string{"go-fuck help", "Usage", "Description", "Options", "-h, --help", "-v, --version"} {
+	for _, want := range []string{"go-fuck help", "Usage", "Correction", "Output capture", "Shell integration", "Information", "-h, --help", "-v, --version"} {
 		if !strings.Contains(help, want) {
 			t.Fatalf("plain help does not contain %q:\n%s", want, help)
 		}
@@ -38,12 +38,12 @@ func TestStyledHelp(t *testing.T) {
 	if !strings.Contains(help, "\x1b[") {
 		t.Fatalf("styled help has no escape sequences: %q", help)
 	}
-	for _, want := range []string{"go-fuck", "help", "Usage", "Options", "-v, --version", "Magnificent app"} {
+	for _, want := range []string{"go-fuck", "help", "Usage", "Correction", "-v, --version", "Suggest a fix"} {
 		if !strings.Contains(help, want) {
 			t.Fatalf("styled help does not contain %q:\n%s", want, help)
 		}
 	}
-	if !strings.Contains(help, "show version information and exit") {
+	if !strings.Contains(help, "show the version; add --verbose for build details") {
 		t.Fatalf("styled help lost an option description:\n%s", help)
 	}
 }

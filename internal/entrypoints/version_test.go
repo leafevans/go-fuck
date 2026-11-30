@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/leafevans/go-fuck/v4/internal/consts"
-	"github.com/leafevans/go-fuck/v4/internal/logs"
 	"github.com/leafevans/go-fuck/v4/internal/rules"
 	"github.com/leafevans/go-fuck/v4/internal/shells"
 )
@@ -16,7 +15,7 @@ func TestVersionInfo(t *testing.T) {
 	resetEntrypointsState(t)
 	shells.Set(shells.NewBash())
 
-	info := versionInfo(true)
+	info := versionInfo()
 	if info.Version != consts.Version {
 		t.Fatalf("version = %q, want %q", info.Version, consts.Version)
 	}
@@ -49,36 +48,29 @@ func TestVersionInfo(t *testing.T) {
 	}
 }
 
-type versionTestShell struct{ shells.Shell }
-
-func (versionTestShell) Info() string { return "Bash 5.2" }
-
-func TestPrintVersionRedirected(t *testing.T) {
+func TestVersionInfoReportsLoggedShell(t *testing.T) {
 	resetEntrypointsState(t)
-	shells.Set(versionTestShell{shells.NewBash()})
-	var output bytes.Buffer
-	logs.SetOutput(&output)
-	for _, tc := range []struct {
-		verbose bool
-		shell   string
-	}{{false, "Bash"}, {true, "Bash 5.2"}} {
-		output.Reset()
-		printVersionTo(&output, tc.verbose)
-		want := consts.AppName + " " + consts.Version + " using Go " + runtime.Version() + " and " + tc.shell + "\n"
-		if got := output.String(); got != want {
-			t.Errorf("printVersionTo(%t) = %q, want %q", tc.verbose, got, want)
-		}
+	switch runtime.GOOS {
+	case "linux", "darwin", "windows":
+	default:
+		t.Skip("instant mode is unavailable")
+	}
+	t.Setenv(consts.OutputLogEnv, "session.log")
+	if got := versionInfo().InstantMode; got != "enabled (logged shell)" {
+		t.Fatalf("instant mode = %q, want enabled (logged shell)", got)
 	}
 }
 
-func TestVersionInfoCompactBanner(t *testing.T) {
+func TestPrintVersionRedirected(t *testing.T) {
 	resetEntrypointsState(t)
-	shells.Set(versionTestShell{shells.NewBash()})
-	info := versionInfo(false)
-	if info.Shell != "Bash 5.2" || info.Rules == 0 {
-		t.Fatalf("compact banner missing shell version or rule count: %+v", info)
+	var output bytes.Buffer
+	printVersionTo(&output, false)
+	if got, want := output.String(), consts.AppName+" "+consts.Version+"\n"; got != want {
+		t.Fatalf("version = %q, want %q", got, want)
 	}
-	if info.ConfigPath != "" || info.InstantMode != "" || info.Fzf || info.Alias != "" || info.Executable != "" || info.Module != "" {
-		t.Fatalf("compact banner collected verbose fields: %+v", info)
+	output.Reset()
+	printVersionTo(&output, true)
+	if !strings.Contains(output.String(), "Built with "+runtime.Version()) {
+		t.Fatalf("missing build version: %q", output.String())
 	}
 }

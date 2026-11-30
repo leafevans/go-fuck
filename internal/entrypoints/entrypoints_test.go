@@ -99,11 +99,24 @@ func TestMainVersion(t *testing.T) {
 	if stderr != "" {
 		t.Fatalf("version stderr = %q, want empty", stderr)
 	}
-	if !strings.Contains(stdout, "go-fuck") || !strings.Contains(stdout, "using Go") {
-		t.Fatalf("version output = %q", stdout)
+	if got, want := stdout, "go-fuck "+consts.Version+"\n"; got != want {
+		t.Fatalf("version output = %q, want %q", got, want)
 	}
-	if !strings.Contains(stdout, "Bash") {
-		t.Fatalf("version output does not contain the detected shell: %q", stdout)
+}
+
+func TestMainVerboseVersion(t *testing.T) {
+	resetEntrypointsState(t)
+	code, stdout, stderr := runMain(t, "go-fuck", "--version", "--verbose")
+	if code != 0 || stderr != "" || !strings.Contains(stdout, "Built with "+runtime.Version()) || !strings.Contains(stdout, "Shell") {
+		t.Fatalf("verbose version: exit %d, stdout %q, stderr %q", code, stdout, stderr)
+	}
+}
+
+func TestMainVerboseRequiresVersion(t *testing.T) {
+	resetEntrypointsState(t)
+	code, stdout, stderr := runMain(t, "go-fuck", "--verbose")
+	if code == 0 || stdout != "" || !strings.Contains(stderr, "requires argument --version") {
+		t.Fatalf("standalone verbose: exit %d, stdout %q, stderr %q", code, stdout, stderr)
 	}
 }
 

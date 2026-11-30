@@ -9,15 +9,11 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
-A fast, dependency-free reimplementation of [thefuck](https://github.com/nvbn/thefuck) in Go.
+`go-fuck` suggests a fix for your last failed shell command. Run `fuck`, review the suggestion,
+and press Enter to apply it. It is a Go reimplementation of [thefuck](https://github.com/nvbn/thefuck)
+that ships as a single binary.
 
-**Project status:** go-fuck is stable as of **3.0.0**. The settings file and the `--json` output
-are covered by compatibility guarantees (see [UPGRADING.md](UPGRADING.md)).
-
-`go-fuck` fixes the command you just typed and got wrong. Run the `fuck` alias after a failure and
-go-fuck reads the previous terminal output when capture is available, falls back to replaying the
-command, matches a rule against it and executes the corrected command once you confirm the
-suggestion.
+[Quick start](#quick-start) · [Installation](#installation) · [Settings](#settings) · [Troubleshooting](#shell-setup)
 
 ![go-fuck correcting a failed git push](docs/example.gif)
 
@@ -49,8 +45,16 @@ Then configure the shell alias and follow the reload command printed by setup:
 $ go-fuck --setup
 ```
 
-After the alias is loaded, run a command that fails and type `fuck` to correct it. See
-[Installation](#installation) for prebuilt archives, checksum verification and other options.
+After the alias is loaded, type `fuck` after a failed command. Use the arrow keys to select a
+suggestion, Enter to apply it, or Ctrl+C to cancel.
+
+**Avoid re-running a failed command:** use `fuck --preview` to inspect suggestions without
+re-running the original or applying a fix. By default, capture may fall back to re-running the
+original when terminal output is unavailable; see [capture modes](#terminal-capture-and-instant-mode).
+
+See [Installation](#installation) for archives and checksum verification, or run `go-fuck --doctor`
+if the alias is not working. Settings and JSON compatibility are documented in
+[the upgrade guide](UPGRADING.md).
 
 ## Contents
 
@@ -118,7 +122,8 @@ baseline with `go run ./tools/benchguard -bench benchmark.txt -baseline benchmar
   order without executing anything.
 - Re-runs go-fuck when the corrected command fails with `-r`/`--repeat`; `--force-command` fixes an
   arbitrary command instead of the previous one.
-- A single ember theme for the version banner, confirmation prompt, help text, setup messages and
+- A compact `--version` line; use `--version --verbose` for build and environment details.
+- A single ember theme for the confirmation prompt, help text, setup messages and
   diagnostics: shared `›`/`×`/`·` symbols, an fzf prompt in the same palette, 24 bit, 256 color and
   16 color fallbacks, and `NO_COLOR` support.
 - A JSON settings file with defaults for every option, environment variable overrides using the

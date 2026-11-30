@@ -21,6 +21,8 @@ import (
 type Args struct {
 	// Version reports whether --version was requested.
 	Version bool
+	// Verbose includes build and environment details with --version.
+	Verbose bool
 	// Help reports whether --help was requested.
 	Help bool
 	// Setup reports whether --setup was requested.
@@ -83,6 +85,8 @@ func Parse(argv []string) (*Args, error) {
 			positional = true
 		case arg == "-v" || arg == "--version":
 			args.Version = true
+		case arg == "--verbose":
+			args.Verbose = true
 		case arg == "-h" || arg == "--help":
 			args.Help = true
 		case arg == "--setup":
@@ -155,6 +159,9 @@ func Parse(argv []string) (*Args, error) {
 			args.Command = append(args.Command, arg)
 		}
 	}
+	if args.Verbose && !args.Version {
+		return nil, fmt.Errorf("argument --verbose: requires argument --version")
+	}
 	if args.Yes && args.Repeat {
 		return nil, fmt.Errorf("argument -r/--repeat: not allowed with argument -y/--yes/--yeah/--hard")
 	}
@@ -193,27 +200,36 @@ type helpOption struct {
 	description string
 }
 
-// helpOptions lists the command line options in help order.
-var helpOptions = []helpOption{
-	{"-h, --help", "show this help and exit"},
-	{"-v, --version", "show version information and exit"},
-	{"-a, --alias[=ALIAS]", "print the shell alias; ALIAS overrides TF_ALIAS"},
-	{"--setup", "write the alias to the shell configuration file"},
-	{"-l, --shell-logger FILE", "log shell output to FILE"},
-	{"--enable-experimental-instant-mode", "configure instant mode during alias setup"},
-	{"-d, --debug", "print debug information to stderr"},
-	{"--doctor", "print a diagnostic report of the shell integration"},
-	{"--list-rules", "print the names of the built-in rules and exit"},
-	{"--force-command CMD", "fix CMD instead of the previous command"},
-	{"--output-from FILE", "read failed command output from FILE (or stdin with -) instead of re-running it"},
-	{"--no-rerun", "do not re-run the original command to collect its output"},
-	{"--capture-mode MODE", "select output capture: auto, instant or rerun"},
-	{"--preview", "show suggestions without re-running the original or applying a fix"},
-	{"--explain", "explain capture, rules and execution order without executing"},
-	{"--json", "print suggestions without executing them"},
-	{"-y, --yes, --yeah, --hard", "execute the fixed command without confirmation"},
-	{"-r, --repeat", "repeat when the corrected command fails"},
-	{"command ...", "command to fix"},
+var helpSections = []struct {
+	title   string
+	options []helpOption
+}{
+	{"Correction", []helpOption{
+		{"--force-command CMD", "fix CMD instead of the previous command"},
+		{"--preview", "show suggestions without re-running or applying a fix"},
+		{"--explain", "explain capture, rules and execution order without executing"},
+		{"--json", "print suggestions without executing them"},
+		{"-y, --yes, --yeah, --hard", "execute the fixed command without confirmation"},
+		{"-r, --repeat", "repeat when the corrected command fails"},
+	}},
+	{"Output capture", []helpOption{
+		{"--output-from FILE", "read output from FILE (- for stdin) without re-running"},
+		{"--no-rerun", "do not re-run the original command to collect its output"},
+		{"--capture-mode MODE", "select output capture: auto, instant or rerun"},
+	}},
+	{"Shell integration", []helpOption{
+		{"--setup", "write the alias to the shell configuration file"},
+		{"-a, --alias[=ALIAS]", "print the shell alias; ALIAS overrides TF_ALIAS"},
+		{"--enable-experimental-instant-mode", "configure instant mode during alias setup"},
+		{"-l, --shell-logger FILE", "log shell output to FILE"},
+	}},
+	{"Information", []helpOption{
+		{"-h, --help", "show this help and exit"},
+		{"-v, --version", "show the version; add --verbose for build details"},
+		{"--doctor", "print a diagnostic report of the shell integration"},
+		{"--list-rules", "print the names of the built-in rules and exit"},
+		{"-d, --debug", "print debug information to stderr"},
+	}},
 }
 
 // helpOptionWidth is the width of the option column so that the descriptions
@@ -230,17 +246,11 @@ func UsageFor(w io.Writer) string {
 	return usageText(logs.IsTerminal(w) && logs.ColorsEnabled())
 }
 
-// usageFlags returns the command-line flags without the executable name.
-func usageFlags() string {
-	return "[-h] [-v] [-a [ALIAS]] [-l FILE] [--setup] " +
-		"[--enable-experimental-instant-mode] [-d] [--doctor] [--list-rules] " +
-		"[--force-command CMD] [--output-from FILE] [--no-rerun] " +
-		"[--capture-mode MODE] [--preview] [--explain] [--json] [-y | -r] [command ...]"
-}
+const usageFlags = "[options] [command ...]"
 
 // usageText returns the usage line, optionally styled with the ember theme.
 func usageText(styled bool) string {
-	rest := consts.ExecutableName() + " " + usageFlags()
+	rest := consts.ExecutableName() + " " + usageFlags
 	if !styled {
 		return "usage: " + rest
 	}
@@ -263,10 +273,10 @@ func HelpFor(w io.Writer) string {
 func helpText(styled bool) string {
 	app := consts.ExecutableName()
 	title := app + " help"
-	usage := app + " " + usageFlags()
+	usage := app + " " + usageFlags
 	if styled {
 		title = logs.Strong(app) + " " + logs.Accent("help")
-		usage = logs.Strong(app) + " " + logs.Muted(usageFlags())
+		usage = logs.Strong(app) + " " + logs.Muted(usageFlags)
 	}
 	heading := func(text string) string {
 		if styled {
@@ -274,24 +284,16 @@ func helpText(styled bool) string {
 		}
 		return text
 	}
-	lines := []string{
-		title,
-		"",
-		heading("Usage"),
-		"  " + usage,
-		"",
-		heading("Description"),
-		"  Magnificent app which corrects your previous console command.",
-		"",
-		heading("Options"),
-	}
-	for _, option := range helpOptions {
-		flags := fmt.Sprintf("%-*s", helpOptionWidth, option.flags)
-		if styled {
-			lines = append(lines, "  "+logs.Accent(flags)+logs.Muted(option.description))
-			continue
+	lines := []string{title, "  Suggest a fix for a failed shell command.", "", heading("Usage"), "  " + usage}
+	for _, section := range helpSections {
+		lines = append(lines, "", heading(section.title))
+		for _, option := range section.options {
+			flags := fmt.Sprintf("%-*s", helpOptionWidth, option.flags)
+			if styled {
+				flags = logs.Strong(flags)
+			}
+			lines = append(lines, "  "+flags+option.description)
 		}
-		lines = append(lines, "  "+flags+option.description)
 	}
 	lines = append(lines, "")
 	return strings.Join(lines, string(rune(10)))

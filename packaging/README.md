@@ -272,8 +272,8 @@ gh workflow run aur-verify.yml -f source=published -f version=X.Y.Z-1
 
 Check the workflow result, not just the dispatch. It compares `.SRCINFO`,
 builds and installs the package, and checks that `pacman -Q go-fuck` reports
-`go-fuck X.Y.Z-1` and `/usr/bin/go-fuck --version` starts with
-`go-fuck X.Y.Z using Go `. If the build fails, use the job log to distinguish
+`go-fuck X.Y.Z-1` and `/usr/bin/go-fuck --version` reports `go-fuck X.Y.Z`
+(older releases append `using Go …`). If the build fails, use the job log to distinguish
 a recipe/checksum error from a dependency or network failure, then dispatch
 again with the same `source` and package version on the intended ref.
 
@@ -288,7 +288,8 @@ user with permission to install packages via `sudo`:
   makepkg --printsrcinfo | diff -u .SRCINFO -
   makepkg --syncdeps --install --clean
   test "$(pacman -Q go-fuck)" = "go-fuck X.Y.Z-1"
-  [[ $(/usr/bin/go-fuck --version) == "go-fuck X.Y.Z using Go "* ]]
+  actual=$(/usr/bin/go-fuck --version)
+  [[ $actual == "go-fuck X.Y.Z" || $actual == "go-fuck X.Y.Z using Go "* ]]
 )
 ```
 
@@ -329,7 +330,8 @@ embedded module version and the CLI output:
   go install "$pkg@$ref"
   go version -m "$GOBIN/go-fuck" | awk -v want="$want" \
     '$1 == "mod" && $2 == "github.com/leafevans/go-fuck/v4" && $3 == want { ok = 1 } END { exit !ok }'
-  [[ $("$GOBIN/go-fuck" --version) == "go-fuck X.Y.Z using Go "* ]]
+  actual=$("$GOBIN/go-fuck" --version)
+  [[ $actual == "go-fuck X.Y.Z" || $actual == "go-fuck X.Y.Z using Go "* ]]
 )
 ```
 

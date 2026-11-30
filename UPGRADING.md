@@ -26,6 +26,12 @@ Starting with **1.0.0**:
 - **Versioning.** Releases follow [Semantic Versioning](https://semver.org/); the policy is described
   in [CONTRIBUTING.md](CONTRIBUTING.md#release-and-versioning).
 
+## Shorter version output
+
+`go-fuck --version` now prints `go-fuck X.Y.Z` without the `using Go` suffix.
+Scripts supporting both formats should read the version token after `go-fuck`
+and not require the suffix. Use `--version --verbose` for build and shell details.
+
 ## Upgrading from 0.x to 1.0.0
 
 No configuration or JSON migration is required:

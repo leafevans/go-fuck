@@ -39,11 +39,11 @@ func TestParseDoctorAndListRules(t *testing.T) {
 	}
 }
 
-func TestUsageAndHelpMentionNewFlags(t *testing.T) {
+func TestCompactUsageAndHelpDiscoverability(t *testing.T) {
 	consts.SetExecutableName(consts.AppName)
 	usage := Usage()
-	if !strings.Contains(usage, "--doctor") || !strings.Contains(usage, "--list-rules") {
-		t.Fatalf("Usage() = %q, does not mention the new flags", usage)
+	if want := "usage: go-fuck [options] [command ...]"; usage != want {
+		t.Fatalf("Usage() = %q, want %q", usage, want)
 	}
 	help := Help()
 	for _, want := range []string{"--doctor", "diagnostic report", "--list-rules", "built-in rules"} {
@@ -103,12 +103,9 @@ func TestParseOutputFrom(t *testing.T) {
 	}
 
 	help := Help()
-	for _, want := range []string{"--output-from FILE", "instead of re-running it"} {
+	for _, want := range []string{"--output-from FILE", "without re-running"} {
 		if !strings.Contains(help, want) {
 			t.Fatalf("Help() does not contain %q:\n%s", want, help)
 		}
-	}
-	if !strings.Contains(Usage(), "--output-from") {
-		t.Fatalf("Usage() = %q, does not mention --output-from", Usage())
 	}
 }

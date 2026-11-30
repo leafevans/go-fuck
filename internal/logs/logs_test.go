@@ -131,12 +131,3 @@ func TestNewLine(t *testing.T) {
 		t.Fatalf("NewLine() wrote %q, want a newline", got)
 	}
 }
-
-func TestVersionLine(t *testing.T) {
-	got := VersionLine("1.2.3", "go1.22", "Bash 5.2")
-	for _, part := range []string{consts.AppName, "1.2.3", "go1.22", "Bash 5.2"} {
-		if !strings.Contains(got, part) {
-			t.Fatalf("VersionLine() = %q, want it to contain %q", got, part)
-		}
-	}
-}

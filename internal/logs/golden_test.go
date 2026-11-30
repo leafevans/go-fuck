@@ -1,6 +1,7 @@
 package logs
 
 import (
+	"bytes"
 	"flag"
 	"os"
 	"path/filepath"
@@ -52,7 +53,9 @@ func TestGoldenBanner(t *testing.T) {
 			_ = resetLogsState(t)
 			conf.Reset()
 			setBannerEnvironment(t, testCase.term, testCase.colorTerm, "", "")
-			assertGolden(t, testCase.wantFile, renderBanner(bannerInfo(), false))
+			var output bytes.Buffer
+			printVersion(&output, Renderer{profile: detectColorProfile()}, bannerInfo(), false)
+			assertGolden(t, testCase.wantFile, output.String())
 		})
 	}
 }
