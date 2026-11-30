@@ -123,9 +123,7 @@ func GetCorrectedCommands(command *types.Command) []*types.CorrectedCommand {
 	settings := conf.Current()
 	var corrected []*types.CorrectedCommand
 	collect := func(rule *types.Rule) {
-		if rule.IsMatch(command) {
-			corrected = appendCorrections(corrected, command.Script, rule.Name, rule.GetCorrectedCommands(command))
-		}
+		corrected = appendCorrections(corrected, command.Script, rule.Name, rule.Corrections(command))
 	}
 	if len(settings.Priority) == 0 {
 		walkEnabledRules(settings, rules.All(), collect)

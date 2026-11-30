@@ -190,6 +190,8 @@ type Rule struct {
 	Priority int
 	// RequiresOutput reports whether the rule needs the command output.
 	RequiresOutput bool
+	// matchBySuggestion marks rules whose matching work is candidate generation.
+	matchBySuggestion bool
 }
 
 // NewRule returns a rule with the default flags.
@@ -202,6 +204,33 @@ func NewRule(name string, match MatchFunc, getNewCommand NewCommandFunc) *Rule {
 		Priority:         1000,
 		RequiresOutput:   true,
 	}
+}
+
+// NewSuggestionRule returns a rule whose generator also determines applicability.
+// An empty result means no match. The generator must not apply corrections.
+func NewSuggestionRule(name string, suggest func(*Command) []string) *Rule {
+	rule := NewRule(name, func(command *Command) bool { return len(suggest(command)) != 0 },
+		func(command *Command) ([]string, error) { return suggest(command), nil })
+	rule.matchBySuggestion = true
+	return rule
+}
+
+// Corrections checks applicability and returns the rule's candidates. For rules
+// that match by generating candidates, it calls the generator only once.
+func (r *Rule) Corrections(command *Command) []*CorrectedCommand {
+	if !r.matchBySuggestion {
+		if !r.IsMatch(command) {
+			return nil
+		}
+	} else {
+		if !command.HasOutput() && r.RequiresOutput {
+			return nil
+		}
+		if conf.Current().Debug {
+			defer logs.DebugTime("Trying rule: " + r.Name + ";")()
+		}
+	}
+	return r.GetCorrectedCommands(command)
 }
 
 // DefaultEnabled reports whether the rule participates in the default rule set.

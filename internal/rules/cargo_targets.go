@@ -3,8 +3,39 @@ package rules
 import (
 	"strings"
 
+	"github.com/leafevans/go-fuck/v4/internal/types"
 	"github.com/leafevans/go-fuck/v4/internal/utils"
 )
+
+// registerCargoMissingTargetRule registers a rule for a misspelled Cargo target.
+// A nonempty subcommand restricts the rule to that Cargo subcommand.
+func registerCargoMissingTargetRule(kind, subcommand string) {
+	diagnostic := newRegexp("no " + kind + " target named `([^`]+)`")
+	marker := "available " + kind + " targets:"
+	option := "--" + kind
+	match := func(command *types.Command) bool {
+		if subcommand != "" {
+			words := simpleCommandWords(command.Script)
+			if index := cargoSubcommandIndex(words); index < 0 || words[index].text != subcommand {
+				return false
+			}
+		}
+		return diagnostic.MatchString(command.Output) && len(cargoAvailableTargets(command.Output, marker)) > 0
+	}
+	correct := func(command *types.Command) ([]string, error) {
+		groups := diagnostic.FindStringSubmatch(command.Output)
+		if groups == nil {
+			return nil, nil
+		}
+		missing := groups[1]
+		target := cargoClosestTarget(missing, cargoAvailableTargets(command.Output, marker))
+		if target == "" {
+			return nil, nil
+		}
+		return cargoReplaceTarget(command.Script, option, missing, target), nil
+	}
+	register(types.NewRule("cargo_missing_"+kind+"_target", utils.ForApp([]string{"cargo"}, 0, match), correct))
+}
 
 // cargoAvailableTargets returns the target names that cargo lists after the
 // given section marker.
