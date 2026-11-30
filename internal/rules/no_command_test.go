@@ -1,6 +1,7 @@
 package rules
 
 import (
+	"runtime"
 	"testing"
 
 	"github.com/leafevans/go-fuck/v4/internal/types"
@@ -86,6 +87,12 @@ func TestRuleNoCommandChinesePowerShell(t *testing.T) {
 	gooOutput := "goo: 术语 'goo" + diagnostic + "\n\n[General Feedback]\n  最相似的命令是:\n    ➤ gmo\n"
 	assertMatch(t, rule, "goo version", gooOutput)
 	assertNewCommands(t, rule, "goo version", gooOutput, []string{"go version"})
+	if runtime.GOOS == "windows" {
+		t.Setenv("PATHEXT", ".EXE;.CMD")
+		noCommandGetAllExecutables = func() []string { return []string{"go.mod", "go.exe", "goo;foo.exe", "git.EXE", "GIT.cmd"} }
+		assertNewCommands(t, rule, "goo version", gooOutput, []string{"go version"})
+		assertNewCommands(t, rule, "got branch", gotOutput, []string{"git branch", "go branch"})
+	}
 	assertNotMatch(t, rule, "got branch", gooOutput)
 	assertNotMatch(t, rule, "goo version", "[General Feedback]\n  最相似的命令是: gmo")
 }

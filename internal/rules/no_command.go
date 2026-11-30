@@ -1,6 +1,10 @@
 package rules
 
 import (
+	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/leafevans/go-fuck/v4/internal/specific"
@@ -33,7 +37,7 @@ func noCommandMatch(command *types.Command) bool {
 	if noCommandWhich(parts[0]) != "" {
 		return false
 	}
-	return len(utils.GetCloseMatches(parts[0], noCommandGetAllExecutables(), 0, 0.6)) > 0
+	return len(utils.GetCloseMatches(parts[0], noCommandCandidates(command, parts[0]), 0, 0.6)) > 0
 }
 
 // powerShellChineseCommandNotFound checks the missing term, not the optional
@@ -54,6 +58,35 @@ func powerShellChineseCommandNotFound(output, executable string) bool {
 		}
 	}
 	return false
+}
+
+var noCommandBareName = newRegexp(`^[a-z0-9_][a-z0-9_.-]*$`)
+
+// noCommandCandidates compares bare command names for localized PowerShell errors.
+func noCommandCandidates(command *types.Command, executable string) []string {
+	names := noCommandGetAllExecutables()
+	if runtime.GOOS != "windows" || !powerShellChineseCommandNotFound(command.Output, executable) {
+		return names
+	}
+	extensions := strings.Split(strings.ToLower(os.Getenv("PATHEXT")), ";")
+	if os.Getenv("PATHEXT") == "" {
+		extensions = []string{".com", ".exe", ".bat", ".cmd"}
+	}
+	var candidates []string
+	seen := make(map[string]bool)
+	for _, name := range names {
+		ext := filepath.Ext(name)
+		if ext != "" && !slices.Contains(extensions, strings.ToLower(ext)) {
+			continue
+		}
+		name = strings.ToLower(strings.TrimSuffix(name, ext))
+		if !noCommandBareName.MatchString(name) || seen[name] {
+			continue
+		}
+		seen[name] = true
+		candidates = append(candidates, name)
+	}
+	return candidates
 }
 
 // noCommandUsedExecutables returns the executables used in the history.
@@ -79,7 +112,7 @@ func noCommandNewCommand(command *types.Command) ([]string, error) {
 	if alreadyUsed := utils.GetClosest(oldCommand, noCommandUsedExecutables(command), 0.6, false); alreadyUsed != "" {
 		newCommands = append(newCommands, alreadyUsed)
 	}
-	for _, cmd := range utils.GetCloseMatches(oldCommand, noCommandGetAllExecutables(), 0, 0.6) {
+	for _, cmd := range utils.GetCloseMatches(oldCommand, noCommandCandidates(command, oldCommand), 0, 0.6) {
 		if !utils.Contains(newCommands, cmd) {
 			newCommands = append(newCommands, cmd)
 		}
