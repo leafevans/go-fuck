@@ -31,8 +31,8 @@ func TestExplainReportEscapesTerminalControlsAndOmitsEmptyDetails(t *testing.T) 
 		t.Fatalf("explanation contains empty details or terminal controls: %q", got)
 	}
 	buffer.Reset()
-	ExplainEmpty()
-	if got := buffer.String(); got != "  No suggestions\n" {
+	ExplainEmpty(true)
+	if got := buffer.String(); got != "  No enabled rule produced a suggestion for this command and its output.\n" {
 		t.Fatalf("empty explanation = %q", got)
 	}
 }
