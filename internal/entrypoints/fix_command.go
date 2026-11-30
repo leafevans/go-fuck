@@ -1,17 +1,17 @@
 package entrypoints
 
 import (
-	"errors"
 	"io"
 	"os"
-	"slices"
 	"strings"
 
 	"github.com/leafevans/go-fuck/v4/internal/argumentparser"
+	"github.com/leafevans/go-fuck/v4/internal/capture"
 	"github.com/leafevans/go-fuck/v4/internal/conf"
 	"github.com/leafevans/go-fuck/v4/internal/consts"
 	"github.com/leafevans/go-fuck/v4/internal/corrector"
 	"github.com/leafevans/go-fuck/v4/internal/logs"
+	"github.com/leafevans/go-fuck/v4/internal/shells"
 	"github.com/leafevans/go-fuck/v4/internal/types"
 	"github.com/leafevans/go-fuck/v4/internal/ui"
 )
@@ -39,7 +39,8 @@ func fixCommand(args *argumentparser.Args) int {
 	logs.Debug("Run with settings: %+v", conf.Current())
 
 	rawCommand := getRawCommand(args)
-	if !slices.ContainsFunc(rawCommand, func(part string) bool { return strings.TrimSpace(part) != "" }) {
+	script := strings.TrimLeft(strings.Join(rawCommand, " "), " ")
+	if strings.TrimSpace(script) == "" {
 		return reportMissingCommand(args.JSON)
 	}
 	if hint := entryPointHint(rawCommand); hint != "" && !args.JSON {
@@ -49,26 +50,26 @@ func fixCommand(args *argumentparser.Args) int {
 		return 1
 	}
 
-	var command *types.Command
+	var result capture.Result
 	if args.OutputFrom != "" {
-		commandOutput, readErr := readCommandOutput(args.OutputFrom)
-		if readErr != nil {
-			logs.Exception("Can't read the command output", readErr)
+		commandOutput, err := readCommandOutput(args.OutputFrom)
+		if err != nil {
+			logs.Exception("Can't read the command output", err)
 			return 1
 		}
-		command, err = types.FromScriptAndOutput(rawCommand, commandOutput)
-	} else {
-		command, err = types.FromRawScript(rawCommand,
-			!args.NoRerun && !args.Preview && !args.Explain)
-	}
-	if errors.Is(err, types.ErrEmptyCommand) {
-		return reportMissingCommand(args.JSON)
-	}
-	if err != nil {
-		logs.Exception("Can't get output of the command", err)
-		return 1
+		result = capture.Result{Output: commandOutput, Source: capture.SourceProvided}
 	}
 
+	expanded := shells.Current().FromShell(script)
+	if args.OutputFrom == "" {
+		result = capture.Capture(capture.Request{
+			Script:     script,
+			Expanded:   expanded,
+			AllowRerun: !args.NoRerun && !args.Preview && !args.Explain,
+			Mode:       capture.Mode(conf.Current().CaptureMode),
+		})
+	}
+	command := types.NewCapturedCommand(expanded, result)
 	return handleCorrections(args, command, corrector.GetCorrectedCommands(command))
 }
 
