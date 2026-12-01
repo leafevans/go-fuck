@@ -24,6 +24,18 @@ jobs:
         env:
           NOTES_PATH: ${{ steps.notes.outputs.path }}
         run: test -s "$NOTES_PATH"
+      - name: Check the reported version against the newest notes
+        run: |
+          version=$(sed -n 's/^var Version = "\([^"]*\)"$/\1/p' internal/consts/consts.go)
+          if [ -z "$version" ]; then
+            echo "cannot read the version from internal/consts/consts.go" >&2
+            exit 1
+          fi
+          newest=$(ls release-notes | sed -n 's/^v\(.*\)\.md$/\1/p' | sort -V | tail -n 1)
+          if [ "$version" != "$newest" ]; then
+            echo "internal/consts Version is $version but the newest release notes are v$newest" >&2
+            exit 1
+          fi
 
   build-test:
     name: Build and test (${{ matrix.os }}, Go ${{ matrix.go }})
