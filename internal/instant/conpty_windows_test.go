@@ -69,7 +69,7 @@ func TestConPTYLiteralCommandLine(t *testing.T) {
 
 func TestConPTYOwnedOutputSurvivesConsoleClose(t *testing.T) {
 	command := conPTYTestCommand(t, "Write-Output 'independent-final-frame'; exit 23")
-	pty, err := startConPTY(command, coordinate{120, 30})
+	pty, err := startConPTY(command, coordinate{X: 120, Y: 30})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +86,7 @@ func TestConPTYOwnedOutputSurvivesConsoleClose(t *testing.T) {
 			t.Fatalf("exit = %+v", exit)
 		}
 	case <-time.After(15 * time.Second):
-		_ = syscall.TerminateProcess(pty.process, 1)
+		_ = windows.TerminateProcess(pty.process, 1)
 		t.Fatal("short-output console close blocked")
 	}
 	type readResult struct {
@@ -109,7 +109,7 @@ func TestConPTYOwnedOutputSurvivesConsoleClose(t *testing.T) {
 		t.Fatalf("lost final output: %q", data)
 	}
 	pty.closeConsole() // idempotent after library console closure
-	if err := pty.resize(coordinate{80, 25}); err == nil {
+	if err := pty.resize(coordinate{X: 80, Y: 25}); err == nil {
 		t.Fatal("resize after close succeeded")
 	}
 	if err := pty.in.Close(); err != nil {
@@ -129,7 +129,7 @@ func TestConPTYOwnedOutputSurvivesConsoleClose(t *testing.T) {
 
 func TestConPTYConcurrentResizeClose(t *testing.T) {
 	command := conPTYTestCommand(t, "Write-Output 'resize-close'; exit 0")
-	pty, err := startConPTY(command, coordinate{120, 30})
+	pty, err := startConPTY(command, coordinate{X: 120, Y: 30})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +142,7 @@ func TestConPTYConcurrentResizeClose(t *testing.T) {
 	for range 8 {
 		wg.Go(func() {
 			for range 20 {
-				_ = pty.resize(coordinate{100, 30})
+				_ = pty.resize(coordinate{X: 100, Y: 30})
 			}
 		})
 	}
@@ -153,7 +153,7 @@ func TestConPTYConcurrentResizeClose(t *testing.T) {
 	select {
 	case <-resized:
 	case <-time.After(15 * time.Second):
-		_ = syscall.TerminateProcess(pty.process, 1)
+		_ = windows.TerminateProcess(pty.process, 1)
 		t.Fatal("resize workers did not finish")
 	}
 	select {
@@ -162,7 +162,7 @@ func TestConPTYConcurrentResizeClose(t *testing.T) {
 			t.Fatalf("exit = %+v", exit)
 		}
 	case <-time.After(15 * time.Second):
-		_ = syscall.TerminateProcess(pty.process, 1)
+		_ = windows.TerminateProcess(pty.process, 1)
 		t.Fatal("resize/close did not finish")
 	}
 	select {
@@ -185,7 +185,7 @@ func TestLoggedShellCancellation(t *testing.T) {
 
 func TestConPTYInvalidCommands(t *testing.T) {
 	for _, command := range []string{"", "\x00", "missing-go-fuck-conpty-command.exe"} {
-		if pty, err := startConPTY(command, coordinate{120, 30}); err == nil || pty != nil {
+		if pty, err := startConPTY(command, coordinate{X: 120, Y: 30}); err == nil || pty != nil {
 			t.Fatalf("start(%q) = %v, %v", command, pty, err)
 		}
 	}
@@ -199,7 +199,7 @@ func TestConPTYInvalidCommands(t *testing.T) {
 		t.Skip("ConPTY unavailable")
 	}
 	for range 3 {
-		if pty, err := startConPTY(syscall.EscapeArg(file), coordinate{120, 30}); err == nil || pty != nil {
+		if pty, err := startConPTY(syscall.EscapeArg(file), coordinate{X: 120, Y: 30}); err == nil || pty != nil {
 			t.Fatalf("invalid image start = %v, %v", pty, err)
 		}
 	}
@@ -208,7 +208,7 @@ func TestConPTYInvalidCommands(t *testing.T) {
 // A failed read must not leave a hidden library reader keeping ConPTY blocked.
 func TestConPTYClosedReaderDoesNotBlockShutdown(t *testing.T) {
 	command := conPTYTestCommand(t, "for ($i=0; $i -lt 512; $i++) { Write-Output ('x' * 4096) }")
-	pty, err := startConPTY(command, coordinate{120, 30})
+	pty, err := startConPTY(command, coordinate{X: 120, Y: 30})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -226,7 +226,7 @@ func TestConPTYClosedReaderDoesNotBlockShutdown(t *testing.T) {
 	}
 	finished := make(chan shellExit, 1)
 	go func() {
-		_ = syscall.TerminateProcess(pty.process, 1)
+		_ = windows.TerminateProcess(pty.process, 1)
 		exit := pty.wait()
 		pty.closeConsole()
 		finished <- exit

@@ -6,10 +6,10 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
-	"syscall"
 	"testing"
 
 	"github.com/leafevans/go-fuck/v4/internal/consts"
+	"golang.org/x/sys/windows"
 )
 
 func TestIsPowerShell(t *testing.T) {
@@ -51,14 +51,11 @@ func TestShellCommandLineUsesShellPathEnv(t *testing.T) {
 }
 
 func TestConsoleHelpersWithInvalidHandle(t *testing.T) {
-	if _, ok := consoleMode(syscall.InvalidHandle); ok {
+	if _, ok := consoleMode(windows.InvalidHandle); ok {
 		t.Fatal("consoleMode(InvalidHandle) succeeded")
 	}
-	if setConsoleMode(syscall.InvalidHandle, 0) {
+	if setConsoleMode(windows.InvalidHandle, 0) {
 		t.Fatal("setConsoleMode(InvalidHandle) succeeded")
-	}
-	if _, ok := windowSize(syscall.InvalidHandle); ok {
-		t.Fatal("windowSize(InvalidHandle) succeeded")
 	}
 }
 

@@ -13,10 +13,8 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-const waitInfinite = 0xFFFFFFFF
-
 // Resolve lazily so older Windows installations can fall back without ConPTY.
-var kernel32DLL = syscall.NewLazyDLL("kernel32.dll")
+var kernel32DLL = windows.NewLazySystemDLL("kernel32.dll")
 
 func conPTYAvailable() bool {
 	for _, name := range []string{"CreatePseudoConsole", "ResizePseudoConsole", "ClosePseudoConsole", "InitializeProcThreadAttributeList", "DeleteProcThreadAttributeList", "UpdateProcThreadAttribute"} {
@@ -28,14 +26,14 @@ func conPTYAvailable() bool {
 }
 
 // coordinate is the COORD structure of the Windows console API.
-type coordinate struct{ X, Y int16 }
+type coordinate = windows.Coord
 
 // conPTY adapts the library's console/process setup to the session coordinator.
 // Adapter-owned os.Files keep IO independent of the library console lifetime.
 type conPTY struct {
 	console *conpty.ConPty
 	in, out *os.File
-	process syscall.Handle
+	process windows.Handle
 	mu      sync.Mutex // serializes the complete Resize and Close operations
 	closed  bool
 }
@@ -62,11 +60,11 @@ func startConPTY(commandLine string, size coordinate) (*conPTY, error) {
 	// our read fails; closing our os.File then really disconnects the reader.
 	// We never use library IO; CloseHandle(0) errors from library Close are
 	// intentionally ignored. Re-audit this ownership contract on upgrades.
-	var inputRead, inputWrite, outputRead, outputWrite syscall.Handle
-	if err := syscall.CreatePipe(&inputRead, &inputWrite, nil, 0); err != nil {
+	var inputRead, inputWrite, outputRead, outputWrite windows.Handle
+	if err := windows.CreatePipe(&inputRead, &inputWrite, nil, 0); err != nil {
 		return nil, fmt.Errorf("create the input pipe: %w", err)
 	}
-	if err := syscall.CreatePipe(&outputRead, &outputWrite, nil, 0); err != nil {
+	if err := windows.CreatePipe(&outputRead, &outputWrite, nil, 0); err != nil {
 		closeHandles(inputRead, inputWrite)
 		return nil, fmt.Errorf("create the output pipe: %w", err)
 	}
@@ -91,16 +89,16 @@ func startConPTY(commandLine string, size coordinate) (*conPTY, error) {
 		c.closeConsole()
 		return nil, err
 	}
-	c.process = syscall.Handle(process)
+	c.process = windows.Handle(process)
 	return c, nil
 }
 
 func (c *conPTY) wait() shellExit {
-	if _, err := syscall.WaitForSingleObject(c.process, waitInfinite); err != nil {
+	if _, err := windows.WaitForSingleObject(c.process, windows.INFINITE); err != nil {
 		return shellExit{1, fmt.Errorf("wait for the logged shell: %w", err)}
 	}
 	var code uint32
-	if err := syscall.GetExitCodeProcess(c.process, &code); err != nil {
+	if err := windows.GetExitCodeProcess(c.process, &code); err != nil {
 		return shellExit{1, fmt.Errorf("get the logged shell exit code: %w", err)}
 	}
 	return shellExit{code: int(code)}
@@ -126,10 +124,10 @@ func (c *conPTY) closeConsole() {
 	_ = c.console.Close()
 }
 
-func closeHandles(handles ...syscall.Handle) {
+func closeHandles(handles ...windows.Handle) {
 	for _, handle := range handles {
 		if handle != 0 {
-			_ = syscall.CloseHandle(handle)
+			_ = windows.CloseHandle(handle)
 		}
 	}
 }
