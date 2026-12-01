@@ -154,7 +154,7 @@ func TestAURPKGBUILD(t *testing.T) {
 	for _, want := range []string{
 		"pkgver=0.2.0\n",
 		"pkgrel=1\n",
-		"arch=('x86_64')",
+		"arch=('x86_64' 'aarch64')",
 		"sha256sums=('" + checksum + "')",
 		"archive/refs/tags/v$pkgver.tar.gz",
 		`install -Dm644 THIRD_PARTY_NOTICES.md "$pkgdir/usr/share/licenses/$pkgname/THIRD_PARTY_NOTICES.md"`,
@@ -163,8 +163,10 @@ func TestAURPKGBUILD(t *testing.T) {
 			t.Fatalf("AUR PKGBUILD does not contain %q:\n%s", want, pkgbuild)
 		}
 	}
-	if strings.Contains(pkgbuild, "aarch64") {
-		t.Fatalf("AUR PKGBUILD must target x86_64 only:\n%s", pkgbuild)
+	for _, arch := range []string{"x86_64", "aarch64"} {
+		if !strings.Contains(pkgbuild, "arch=('"+arch+"' ") && !strings.Contains(pkgbuild, " '"+arch+"')") {
+			t.Fatalf("AUR PKGBUILD does not target %s:\n%s", arch, pkgbuild)
+		}
 	}
 }
 
@@ -176,6 +178,7 @@ func TestAURSrcinfo(t *testing.T) {
 		"pkgver = 0.2.0\n",
 		"pkgrel = 1\n",
 		"arch = x86_64\n",
+		"arch = aarch64\n",
 		"source = go-fuck-0.2.0.tar.gz::" + archiveBase + "/v0.2.0.tar.gz",
 		"sha256sums = " + checksum,
 		"pkgname = go-fuck\n",

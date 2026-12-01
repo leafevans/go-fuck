@@ -61,9 +61,10 @@ are `packaging/aur/PKGBUILD` and `packaging/aur/.SRCINFO`; the package builds
 from the GitHub tag archive (`archive/refs/tags/vX.Y.Z.tar.gz`) with the Arch
 Go toolchain and installs `/usr/bin/go-fuck`.
 
-The package targets `x86_64`, the architecture of the official Arch Linux
-repositories. On other architectures (for example Arch Linux ARM) use
-`go install`, the prebuilt release binaries or build from source.
+The package targets `x86_64` and `aarch64`. It builds from source with the
+Arch Go toolchain, so both architectures share the same recipe and checksum.
+On other architectures (for example 32-bit ARM) use `go install`, the
+prebuilt release binaries or build from source.
 
 The `packaging` tests check that `pkgver`, `pkgrel` and the archive checksum
 in `PKGBUILD` and `.SRCINFO` agree with each other and with the Homebrew
