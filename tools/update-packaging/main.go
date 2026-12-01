@@ -250,7 +250,7 @@ pkgname=go-fuck
 pkgver=%s
 pkgrel=1
 pkgdesc='A blazingly fast reimplementation of thefuck in Go'
-arch=('x86_64')
+arch=('x86_64' 'aarch64')
 url='https://github.com/leafevans/go-fuck'
 license=('MIT')
 makedepends=('go')
@@ -282,6 +282,7 @@ const aurSrcinfoTemplate = `pkgbase = go-fuck
 	pkgrel = 1
 	url = https://github.com/leafevans/go-fuck
 	arch = x86_64
+	arch = aarch64
 	license = MIT
 	makedepends = go
 	source = go-fuck-%s.tar.gz::%s/v%s.tar.gz
