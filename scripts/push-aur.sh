@@ -53,7 +53,7 @@ note() {
 }
 
 usage() {
-  cat <<'EOF'
+  cat << 'EOF'
 push-aur.sh publishes the AUR package of a go-fuck release.
 
 Usage: push-aur.sh [OPTIONS]
@@ -116,7 +116,7 @@ valid_ipv4() {
   if ! [[ "$1" =~ ^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$ ]]; then
     return 1
   fi
-  IFS=. read -r -a octets <<<"$1"
+  IFS=. read -r -a octets <<< "$1"
   for octet in "${octets[@]}"; do
     if [ "$((10#$octet))" -gt 255 ]; then
       return 1
@@ -128,7 +128,7 @@ valid_ipv4() {
 # resolve_doh prints the first IPv4 address of aur.archlinux.org from the
 # Cloudflare DNS-over-HTTPS JSON endpoint. jq is not required.
 resolve_doh() {
-  if ! command -v curl >/dev/null 2>&1; then
+  if ! command -v curl > /dev/null 2>&1; then
     echo "push-aur: --direct-ip requires curl" >&2
     return 1
   fi
@@ -274,13 +274,13 @@ print_plan() {
   else
     echo "  cleanup:   the temporary clone is removed when the script exits"
   fi
-  if command -v git >/dev/null 2>&1; then
+  if command -v git > /dev/null 2>&1; then
     echo "  git:       $(command -v git)"
   else
     echo "  git:       not found (a real run needs git)"
   fi
   if [ "$direct_ip" = true ]; then
-    if command -v curl >/dev/null 2>&1; then
+    if command -v curl > /dev/null 2>&1; then
       echo "  curl:      $(command -v curl)"
     else
       echo "  curl:      not found (--direct-ip needs curl)"
@@ -374,7 +374,7 @@ if [ "$address_set" = true ]; then
 fi
 
 if [ -n "$identity_file" ]; then
-  if command -v cygpath >/dev/null 2>&1; then
+  if command -v cygpath > /dev/null 2>&1; then
     identity_file=$(cygpath -u "$identity_file")
   fi
   [ -f "$identity_file" ] || die "SSH identity file not found: $identity_file"
@@ -452,7 +452,7 @@ if [ "$dry_run" = true ]; then
   exit 0
 fi
 
-command -v git >/dev/null 2>&1 || die "git is required to publish the AUR package"
+command -v git > /dev/null 2>&1 || die "git is required to publish the AUR package"
 
 if [ -n "$clone_dir" ]; then
   if [ -e "$clone_dir" ]; then

@@ -22,7 +22,7 @@ fail() {
 }
 
 valid_version() {
-  case "$1" in ""|*[!0-9.]*) return 1 ;; esac
+  case "$1" in "" | *[!0-9.]*) return 1 ;; esac
   printf '%s\n' "$1" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'
 }
 
@@ -35,7 +35,7 @@ download() (
   attempt=1
   while [ "$attempt" -le 3 ]; do
     if curl -fsS --connect-timeout 10 --max-time "$timeout" \
-        --user-agent go-fuck-updater "$@" -o "$output" "$source_url"; then
+      --user-agent go-fuck-updater "$@" -o "$output" "$source_url"; then
       return 0
     fi
     rm -f "$output"
@@ -61,14 +61,14 @@ case "$(uname -s)" in
 esac
 
 case "$(uname -m)" in
-  x86_64|amd64) arch=amd64 ;;
-  aarch64|arm64) arch=arm64 ;;
+  x86_64 | amd64) arch=amd64 ;;
+  aarch64 | arm64) arch=arm64 ;;
   *) fail "unsupported architecture" ;;
 esac
 
-if command -v sha256sum >/dev/null 2>&1; then
+if command -v sha256sum > /dev/null 2>&1; then
   checksum_tool=sha256sum
-elif command -v shasum >/dev/null 2>&1; then
+elif command -v shasum > /dev/null 2>&1; then
   checksum_tool=shasum
 else
   fail "SHA256 verification requires sha256sum or shasum"
