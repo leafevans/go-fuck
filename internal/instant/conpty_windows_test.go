@@ -31,7 +31,7 @@ func conPTYTestCommand(t *testing.T, script string) string {
 	return quoteWindowsCommandLineArg(shell) + " -NoLogo -NoProfile -Command " + syscall.EscapeArg(script)
 }
 
-// GetCommandLineW is authoritative: the library must not decompose/recompose
+// GetCommandLineW is authoritative: the adapter must not decompose/recompose
 // the shell's command syntax, including quotes, backslashes and empty strings.
 func TestConPTYLiteralCommandLine(t *testing.T) {
 	if os.Getenv("GO_FUCK_CONPTY_HELPER") == "1" {
@@ -76,7 +76,7 @@ func TestConPTYOwnedOutputSurvivesConsoleClose(t *testing.T) {
 	defer closeHandles(pty.process)
 	defer pty.in.Close()
 	defer pty.out.Close()
-	// A short frame fits in the pipe. Read only after library Close returns,
+	// A short frame fits in the pipe. Read only after the console close returns,
 	// proving our independently owned master lifetime.
 	finished := make(chan shellExit, 1)
 	go func() { exit := pty.wait(); pty.closeConsole(); finished <- exit }()
@@ -108,7 +108,7 @@ func TestConPTYOwnedOutputSurvivesConsoleClose(t *testing.T) {
 	if !bytes.Contains(data, []byte("independent-final-frame")) {
 		t.Fatalf("lost final output: %q", data)
 	}
-	pty.closeConsole() // idempotent after library console closure
+	pty.closeConsole() // idempotent after the console was closed
 	if err := pty.resize(coordinate{X: 80, Y: 25}); err == nil {
 		t.Fatal("resize after close succeeded")
 	}
@@ -190,7 +190,7 @@ func TestConPTYInvalidCommands(t *testing.T) {
 		}
 	}
 	// Exercise failure after console construction (executable exists but is not a
-	// valid executable image); all library and adapter-owned pipe handles must close.
+	// valid executable image); all pipe and console handles must close.
 	file := filepath.Join(t.TempDir(), "invalid.exe")
 	if err := os.WriteFile(file, []byte("not an executable"), 0600); err != nil {
 		t.Fatal(err)
@@ -205,7 +205,7 @@ func TestConPTYInvalidCommands(t *testing.T) {
 	}
 }
 
-// A failed read must not leave a hidden library reader keeping ConPTY blocked.
+// A failed read must not keep the console shutdown blocked.
 func TestConPTYClosedReaderDoesNotBlockShutdown(t *testing.T) {
 	command := conPTYTestCommand(t, "for ($i=0; $i -lt 512; $i++) { Write-Output ('x' * 4096) }")
 	pty, err := startConPTY(command, coordinate{X: 120, Y: 30})
@@ -215,9 +215,6 @@ func TestConPTYClosedReaderDoesNotBlockShutdown(t *testing.T) {
 	defer closeHandles(pty.process)
 	defer pty.in.Close()
 	defer pty.out.Close()
-	if pty.console.OutPipeReadFd() != 0 || pty.console.InPipeWriteFd() != 0 {
-		t.Fatal("library retained an adapter-owned master")
-	}
 	if err := pty.out.Close(); err != nil {
 		t.Fatal(err)
 	}

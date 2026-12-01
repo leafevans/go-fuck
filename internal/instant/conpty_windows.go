@@ -5,19 +5,29 @@ package instant
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"sync"
-	"syscall"
+	"unsafe"
 
-	"github.com/charmbracelet/x/conpty"
 	"golang.org/x/sys/windows"
 )
 
-// Resolve lazily so older Windows installations can fall back without ConPTY.
+// kernel32 procedures used to detect ConPTY support. The typed x/sys wrappers
+// resolve these symbols lazily and panic when one is missing, so probe first
+// and fall back cleanly on Windows versions without ConPTY.
 var kernel32DLL = windows.NewLazySystemDLL("kernel32.dll")
 
+var conPTYProcedures = []string{
+	"CreatePseudoConsole",
+	"ResizePseudoConsole",
+	"ClosePseudoConsole",
+	"InitializeProcThreadAttributeList",
+	"DeleteProcThreadAttributeList",
+	"UpdateProcThreadAttribute",
+}
+
+// conPTYAvailable reports whether the ConPTY API is available.
 func conPTYAvailable() bool {
-	for _, name := range []string{"CreatePseudoConsole", "ResizePseudoConsole", "ClosePseudoConsole", "InitializeProcThreadAttributeList", "DeleteProcThreadAttributeList", "UpdateProcThreadAttribute"} {
+	for _, name := range conPTYProcedures {
 		if err := kernel32DLL.NewProc(name).Find(); err != nil {
 			return false
 		}
@@ -28,71 +38,123 @@ func conPTYAvailable() bool {
 // coordinate is the COORD structure of the Windows console API.
 type coordinate = windows.Coord
 
-// conPTY adapts the library's console/process setup to the session coordinator.
-// Adapter-owned os.Files keep IO independent of the library console lifetime.
+// conPTY is a pseudo console with a shell process attached to it.
+//
+// The adapter owns the pipe ends that talk to the console and keeps the process
+// handle for waiting and for terminating its own child. Every construction
+// failure path closes the handles created so far.
 type conPTY struct {
-	console *conpty.ConPty
+	hpc     windows.Handle
 	in, out *os.File
 	process windows.Handle
-	mu      sync.Mutex // serializes the complete Resize and Close operations
-	closed  bool
+
+	mu     sync.Mutex // serializes the complete Resize and Close operations
+	closed bool
 }
 
-func startConPTY(commandLine string, size coordinate) (*conPTY, error) {
-	// Parse only to find the executable. CmdLine below must remain byte-for-byte
-	// unchanged: cmd.exe and PowerShell do not share Go's argument quoting rules.
-	args, err := windows.DecomposeCommandLine(commandLine)
-	if err != nil {
-		return nil, err
-	}
-	if len(args) == 0 || args[0] == "" {
-		return nil, fmt.Errorf("empty logged shell command")
-	}
-	executable, err := exec.LookPath(args[0])
-	if err != nil {
-		return nil, err
-	}
+// pseudoConsoleAttribute reinterprets an HPCON as the process attribute value.
+//
+// Most process attributes take a pointer to the value. The pseudoconsole
+// attribute is different: per the Microsoft ConPTY sample, lpValue is the HPCON
+// handle itself. Passing &hpc makes CreateProcess start the shell with an
+// invalid pseudoconsole handle (STATUS_DLL_INIT_FAILED).
+func pseudoConsoleAttribute(hpc windows.Handle) unsafe.Pointer {
+	return *(*unsafe.Pointer)(unsafe.Pointer(&hpc))
+}
 
-	// Own pipe creation so all four handles can be reclaimed if setup fails.
-	// Transfer only slave ends to the library. In pinned x/conpty v0.2.0 the
-	// master slots are used solely by its IO/accessors/Close, never Spawn. Zero
-	// master slots prevent a hidden reader from retaining the output pipe if
-	// our read fails; closing our os.File then really disconnects the reader.
-	// We never use library IO; CloseHandle(0) errors from library Close are
-	// intentionally ignored. Re-audit this ownership contract on upgrades.
-	var inputRead, inputWrite, outputRead, outputWrite windows.Handle
+// startConPTY starts commandLine on a new pseudo console.
+func startConPTY(commandLine string, size coordinate) (*conPTY, error) {
+	var inputRead, inputWrite windows.Handle
 	if err := windows.CreatePipe(&inputRead, &inputWrite, nil, 0); err != nil {
 		return nil, fmt.Errorf("create the input pipe: %w", err)
 	}
+
+	var outputRead, outputWrite windows.Handle
 	if err := windows.CreatePipe(&outputRead, &outputWrite, nil, 0); err != nil {
 		closeHandles(inputRead, inputWrite)
 		return nil, fmt.Errorf("create the output pipe: %w", err)
 	}
-	console, err := conpty.NewWithPipes(uintptr(inputRead), 0, 0, uintptr(outputWrite), int(size.X), int(size.Y), 0)
-	if err != nil {
-		// x/conpty v0.2.0 does not return its partial object: failures in
-		// attribute-list allocation/update leak its hidden HPCON (and possibly
-		// attribute list). We can reclaim the supplied pipes, but cannot repair
-		// that upstream constructor limitation through its public API.
+
+	fail := func(err error) (*conPTY, error) {
 		closeHandles(inputRead, inputWrite, outputRead, outputWrite)
 		return nil, err
 	}
-	c := &conPTY{
-		console: console,
-		in:      os.NewFile(uintptr(inputWrite), "conpty-input"),
-		out:     os.NewFile(uintptr(outputRead), "conpty-output"),
+
+	var hpc windows.Handle
+	if err := windows.CreatePseudoConsole(size, inputRead, outputWrite, 0, &hpc); err != nil {
+		return fail(fmt.Errorf("create the pseudo console: %w", err))
 	}
-	_, process, err := console.Spawn(executable, nil, &syscall.ProcAttr{Sys: &syscall.SysProcAttr{CmdLine: commandLine}})
+
+	attrs, err := windows.NewProcThreadAttributeList(1)
 	if err != nil {
-		c.in.Close()
-		c.out.Close()
-		c.closeConsole()
-		return nil, err
+		windows.ClosePseudoConsole(hpc)
+		return fail(fmt.Errorf("allocate the thread attribute list: %w", err))
 	}
-	c.process = windows.Handle(process)
-	return c, nil
+
+	if err := attrs.Update(
+		windows.PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE,
+		pseudoConsoleAttribute(hpc),
+		unsafe.Sizeof(hpc),
+	); err != nil {
+		attrs.Delete()
+		windows.ClosePseudoConsole(hpc)
+		return fail(fmt.Errorf("attach the pseudo console: %w", err))
+	}
+
+	commandLinePtr, err := windows.UTF16PtrFromString(commandLine)
+	if err != nil {
+		attrs.Delete()
+		windows.ClosePseudoConsole(hpc)
+		return fail(err)
+	}
+
+	// STARTF_USESTDHANDLES is what makes the child use the handles created by the
+	// pseudo console. Without it the shell attaches to the caller's own console
+	// and its output never reaches the pseudo console pipes.
+	startup := windows.StartupInfoEx{
+		StartupInfo: windows.StartupInfo{
+			Cb:    uint32(unsafe.Sizeof(windows.StartupInfoEx{})),
+			Flags: windows.STARTF_USESTDHANDLES,
+		},
+		ProcThreadAttributeList: attrs.List(),
+	}
+	var process windows.ProcessInformation
+	// A nil environment inherits the caller's; the attribute list needs the
+	// extended startup information flag.
+	flags := uint32(windows.EXTENDED_STARTUPINFO_PRESENT)
+	if err := windows.CreateProcess(nil, commandLinePtr, nil, nil, false, flags, nil, nil,
+		&startup.StartupInfo, &process); err != nil {
+		attrs.Delete()
+		windows.ClosePseudoConsole(hpc)
+		return fail(fmt.Errorf("start the logged shell: %w", err))
+	}
+
+	// The attribute list is only needed while CreateProcess starts the child.
+	attrs.Delete()
+	_ = windows.CloseHandle(process.Thread)
+
+	// The pseudo console owns its copies of the pipe ends now. Keeping the
+	// caller's copies open would hide EOF until the host closed them.
+	closeHandles(inputRead, outputWrite)
+
+	in := os.NewFile(uintptr(inputWrite), "conpty-input")
+	out := os.NewFile(uintptr(outputRead), "conpty-output")
+	if in == nil || out == nil {
+		closeHandles(inputWrite, outputRead)
+		_ = windows.TerminateProcess(process.Process, 1)
+		windows.ClosePseudoConsole(hpc)
+		return nil, fmt.Errorf("wrap the pseudo console pipes")
+	}
+
+	return &conPTY{
+		hpc:     hpc,
+		in:      in,
+		out:     out,
+		process: process.Process,
+	}, nil
 }
 
+// wait waits for the logged shell and returns its exit code.
 func (c *conPTY) wait() shellExit {
 	if _, err := windows.WaitForSingleObject(c.process, windows.INFINITE); err != nil {
 		return shellExit{1, fmt.Errorf("wait for the logged shell: %w", err)}
@@ -104,16 +166,21 @@ func (c *conPTY) wait() shellExit {
 	return shellExit{code: int(code)}
 }
 
+// resize resizes the pseudo console. It is serialized with closeConsole.
 func (c *conPTY) resize(size coordinate) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.closed {
 		return fmt.Errorf("ResizePseudoConsole failed: the pseudo console is closed")
 	}
-	return c.console.Resize(int(size.X), int(size.Y))
+	if err := windows.ResizePseudoConsole(c.hpc, size); err != nil {
+		return fmt.Errorf("ResizePseudoConsole failed: %w", err)
+	}
+	return nil
 }
 
-// Called concurrently with output draining; it must not close our master files.
+// closeConsole shuts down the pseudoconsole. It is called concurrently with the
+// output draining loop and never closes the adapter-owned master pipes.
 func (c *conPTY) closeConsole() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -121,9 +188,10 @@ func (c *conPTY) closeConsole() {
 		return
 	}
 	c.closed = true
-	_ = c.console.Close()
+	windows.ClosePseudoConsole(c.hpc)
 }
 
+// closeHandles closes the given handles, ignoring invalid ones.
 func closeHandles(handles ...windows.Handle) {
 	for _, handle := range handles {
 		if handle != 0 {
