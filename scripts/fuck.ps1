@@ -9,13 +9,15 @@
 
 #Requires -Version 5.1
 
-if (-not (Get-Command "go-fuck" -ErrorAction Ignore)) {
+if (-not (Get-Command "go-fuck" -ErrorAction Ignore))
+{
     Write-Error "go-fuck is not on PATH. Install it with: go install github.com/leafevans/go-fuck/v4/cmd/go-fuck@latest"
     exit 1
 }
 
 # If the function was already initialized, hand the call over to it.
-if ((Get-Command "fuck" -ErrorAction Ignore).CommandType -eq "Function") {
+if ((Get-Command "fuck" -ErrorAction Ignore).CommandType -eq "Function")
+{
     fuck @args
     [Console]::ResetColor()
     exit
@@ -24,9 +26,11 @@ if ((Get-Command "fuck" -ErrorAction Ignore).CommandType -eq "Function") {
 "First time use of go-fuck detected."
 
 $profileContent = Get-Content $PROFILE -Raw -ErrorAction Ignore
-if ($profileContent -like "*go-fuck*") {
+if ($profileContent -like "*go-fuck*")
+{
     "  - go-fuck initialization already present in $PROFILE"
-} else {
+} else
+{
     "  - Adding go-fuck initialization to $PROFILE"
     $snippet = @'
 
@@ -40,7 +44,8 @@ if (Get-Command go-fuck -ErrorAction Ignore) {
 
 "  - Adding fuck() function to the current session..."
 $alias = go-fuck --alias
-if ($LASTEXITCODE -ne 0) {
+if ($LASTEXITCODE -ne 0)
+{
     Write-Error "go-fuck --alias failed with exit code $LASTEXITCODE"
     exit 1
 }
