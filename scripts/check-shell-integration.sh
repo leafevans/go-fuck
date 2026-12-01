@@ -33,14 +33,14 @@ fail() {
   exit 1
 }
 
-env -u NO_COLOR "$bin" --version >/dev/null 2>&1 || fail "go-fuck --version failed"
+env -u NO_COLOR "$bin" --version > /dev/null 2>&1 || fail "go-fuck --version failed"
 
 # Regular aliases use rerun initialization so these checks do not start a logger.
 check_alias() {
   shell=$1
   case "$shell" in
     bash)
-      env TF_SHELL=bash "$bin" --alias --capture-mode=rerun >"$work/alias-bash"
+      env TF_SHELL=bash "$bin" --alias --capture-mode=rerun > "$work/alias-bash"
       PATH="$(dirname "$bin"):$PATH" timeout 15 bash --noprofile --norc -eu -c '
         cd "$1"
         export HOME="$PWD" TF_SHELL=bash
@@ -52,23 +52,23 @@ check_alias() {
         fuck --json --no-rerun --output-from "captured output" --force-command "$command" > response.json
         python3 -c '\''import json, sys; r = json.load(sys.stdin); sys.exit(not (r["command"] == sys.argv[1] and "not a git command" in r["output"]))'\'' "$command" < response.json
         printf "profile sentinel\n" | cmp - .bashrc
-      ' _ "$work" </dev/null || fail "noninteractive bash alias lost arguments or changed the profile"
+      ' _ "$work" < /dev/null || fail "noninteractive bash alias lost arguments or changed the profile"
       bash --norc -c 'eval "$(<"$1")"; type fuck >/dev/null' _ "$work/alias-bash" ||
         fail "bash cannot evaluate the generated alias"
       ;;
     zsh)
-      env TF_SHELL=zsh "$bin" --alias --capture-mode=rerun >"$work/alias-zsh"
+      env TF_SHELL=zsh "$bin" --alias --capture-mode=rerun > "$work/alias-zsh"
       zsh -f -c 'eval "$(<"$1")"; type fuck >/dev/null' _ "$work/alias-zsh" ||
         fail "zsh cannot evaluate the generated alias"
       ;;
     fish)
-      env TF_SHELL=fish "$bin" --alias --capture-mode=rerun >"$work/alias-fish"
+      env TF_SHELL=fish "$bin" --alias --capture-mode=rerun > "$work/alias-fish"
       fish --no-config -c 'source $argv[1]; functions -q fuck' "$work/alias-fish" ||
         fail "fish cannot evaluate the generated alias"
       ;;
     tcsh)
-      env TF_SHELL=tcsh "$bin" --alias --capture-mode=rerun >"$work/alias-tcsh"
-      tcsh -f -c "source '$work/alias-tcsh'; alias fuck" >"$work/defined-tcsh" ||
+      env TF_SHELL=tcsh "$bin" --alias --capture-mode=rerun > "$work/alias-tcsh"
+      tcsh -f -c "source '$work/alias-tcsh'; alias fuck" > "$work/defined-tcsh" ||
         fail "tcsh cannot evaluate the generated alias"
       grep -q 'setenv TF_ALIAS fuck' "$work/defined-tcsh" ||
         fail "tcsh did not define the generated alias"
@@ -83,15 +83,15 @@ check_instant_alias() {
   shell=$1
   case "$shell" in
     bash)
-      env TF_SHELL=bash "$bin" --alias --enable-experimental-instant-mode >"$work/instant-bash"
+      env TF_SHELL=bash "$bin" --alias --enable-experimental-instant-mode > "$work/instant-bash"
       bash -n "$work/instant-bash" || fail "bash cannot parse the instant mode initialization"
       ;;
     zsh)
-      env TF_SHELL=zsh "$bin" --alias --enable-experimental-instant-mode >"$work/instant-zsh"
+      env TF_SHELL=zsh "$bin" --alias --enable-experimental-instant-mode > "$work/instant-zsh"
       zsh -n "$work/instant-zsh" || fail "zsh cannot parse the instant mode initialization"
       ;;
     fish)
-      env TF_SHELL=fish "$bin" --alias --enable-experimental-instant-mode >"$work/instant-fish"
+      env TF_SHELL=fish "$bin" --alias --enable-experimental-instant-mode > "$work/instant-fish"
       fish --no-config -n "$work/instant-fish" ||
         fail "fish cannot parse the instant mode initialization"
       grep -qF 'status --is-interactive' "$work/instant-fish" ||
@@ -116,7 +116,7 @@ check_marked_alias() {
   shell=$1
   case "$shell" in
     bash)
-      env GOFUCK_INSTANT_MODE=True TF_SHELL=bash "$bin" --alias --enable-experimental-instant-mode >"$work/marked-bash"
+      env GOFUCK_INSTANT_MODE=True TF_SHELL=bash "$bin" --alias --enable-experimental-instant-mode > "$work/marked-bash"
       grep -qF '__gofuck_mark=' "$work/marked-bash" ||
         fail "the bash marked alias does not define the prompt marker"
       grep -qF "$marker_literal" "$work/marked-bash" ||
@@ -128,7 +128,7 @@ check_marked_alias() {
         fail "bash cannot evaluate the marked alias with a bira-like prompt"
       ;;
     zsh)
-      env GOFUCK_INSTANT_MODE=True TF_SHELL=zsh "$bin" --alias --enable-experimental-instant-mode >"$work/marked-zsh"
+      env GOFUCK_INSTANT_MODE=True TF_SHELL=zsh "$bin" --alias --enable-experimental-instant-mode > "$work/marked-zsh"
       grep -qF '__gofuck_mark=' "$work/marked-zsh" ||
         fail "the zsh marked alias does not define the prompt marker"
       grep -qF "$marker_literal" "$work/marked-zsh" ||
@@ -141,7 +141,7 @@ check_marked_alias() {
         fail "zsh cannot evaluate the marked alias with a powerlevel-like prompt"
       ;;
     fish)
-      env GOFUCK_INSTANT_MODE=True TF_SHELL=fish "$bin" --alias --enable-experimental-instant-mode >"$work/marked-fish"
+      env GOFUCK_INSTANT_MODE=True TF_SHELL=fish "$bin" --alias --enable-experimental-instant-mode > "$work/marked-fish"
       grep -qF 'function __gofuck_mark_prompt --on-event fish_prompt' "$work/marked-fish" ||
         fail "the fish marked alias does not define the prompt event"
       fish --no-config -n "$work/marked-fish" || fail "fish cannot parse the marked alias"
@@ -162,14 +162,14 @@ check_setup() {
   config=$2
   home="$work/home-$shell"
   mkdir -p "$(dirname "$home/$config")"
-  : >"$home/$config"
+  : > "$home/$config"
   env HOME="$home" XDG_CONFIG_HOME="$home/.config" TF_SHELL="$shell" \
-    "$bin" --setup >"$work/setup-$shell" 2>&1 ||
+    "$bin" --setup > "$work/setup-$shell" 2>&1 ||
     fail "$shell --setup failed"
   grep -q -- '--alias' "$home/$config" ||
     fail "$shell --setup did not write the alias into $config"
   env HOME="$home" XDG_CONFIG_HOME="$home/.config" TF_SHELL="$shell" \
-    "$bin" --setup >>"$work/setup-$shell" 2>&1 ||
+    "$bin" --setup >> "$work/setup-$shell" 2>&1 ||
     fail "the second $shell --setup failed"
   grep -q 'already configured' "$work/setup-$shell" ||
     fail "$shell --setup is not idempotent"

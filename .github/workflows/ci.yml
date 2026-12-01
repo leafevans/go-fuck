@@ -299,6 +299,36 @@ jobs:
             sudo apt-get install -y shellcheck
           fi
           shellcheck scripts/*.sh
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache: true
+      - name: Check shell formatting
+        run: |
+          go install mvdan.cc/sh/v3/cmd/shfmt@v3.10.0
+          "$(go env GOPATH)/bin/shfmt" -d -i 2 -sr -ci scripts/*.sh
+
+  powershell-analyzer:
+    name: PowerShell analysis
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Install PSScriptAnalyzer
+        shell: pwsh
+        run: Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Scope CurrentUser -Force -AllowClobber
+      - name: Run PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          $findings = @(
+            Invoke-ScriptAnalyzer -Path scripts -Recurse -Settings ./PSScriptAnalyzerSettings.psd1 -Severity Warning,Error
+            Invoke-ScriptAnalyzer -Path .github/scripts -Recurse -Settings ./PSScriptAnalyzerSettings.psd1 -Severity Warning,Error
+          )
+          $findings | Format-Table -AutoSize
+          if ($findings.Count -gt 0) {
+            throw "PSScriptAnalyzer reported $($findings.Count) finding(s)"
+          }
 
   lint:
     name: Lint

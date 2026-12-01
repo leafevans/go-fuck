@@ -55,36 +55,45 @@ param(
 $ErrorActionPreference = "Stop"
 
 $version = $Version.TrimStart("v")
-if ($version -notmatch '^\d+\.\d+\.\d+$') {
+if ($version -notmatch '^\d+\.\d+\.\d+$')
+{
     throw "invalid version '$Version': expected X.Y.Z"
 }
-if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
+if (-not (Get-Command gh -ErrorAction SilentlyContinue))
+{
     throw "the GitHub CLI (gh) is required to download the release assets"
 }
-if (-not (Get-Command go -ErrorAction SilentlyContinue)) {
+if (-not (Get-Command go -ErrorAction SilentlyContinue))
+{
     throw "the Go toolchain is required to run tools/update-packaging"
 }
 
-if ($AurAddress -and -not $PushAur) {
+if ($AurAddress -and -not $PushAur)
+{
     throw "-AurAddress requires -PushAur"
 }
-if ($AurDryRun -and -not $PushAur) {
+if ($AurDryRun -and -not $PushAur)
+{
     throw "-AurDryRun requires -PushAur"
 }
-if ($AurAddress -and $AurAddress -notmatch '^[0-9]{1,3}(\.[0-9]{1,3}){3}$') {
+if ($AurAddress -and $AurAddress -notmatch '^[0-9]{1,3}(\.[0-9]{1,3}){3}$')
+{
     throw "invalid -AurAddress '$AurAddress': expected an IPv4 address"
 }
 
 # Find-GitBash returns the Git Bash executable, or $null when Git for Windows is
 # not installed in one of the usual locations.
-function Find-GitBash {
+function Find-GitBash
+{
     $candidates = @(
         (Join-Path $env:ProgramFiles "Git\bin\bash.exe"),
         (Join-Path $env:LOCALAPPDATA "Programs\Git\bin\bash.exe"),
         "C:\Program Files (x86)\Git\bin\bash.exe"
     )
-    foreach ($candidate in $candidates) {
-        if ($candidate -and (Test-Path -LiteralPath $candidate)) {
+    foreach ($candidate in $candidates)
+    {
+        if ($candidate -and (Test-Path -LiteralPath $candidate))
+        {
             return $candidate
         }
     }
@@ -93,7 +102,8 @@ function Find-GitBash {
 
 # Convert-ToUnixPath converts a Windows path to the form that Git Bash (/c/...)
 # or WSL (/mnt/c/...) uses.
-function Convert-ToUnixPath {
+function Convert-ToUnixPath
+{
     param(
         [Parameter(Mandatory = $true)]
         [string]$Path,
@@ -107,7 +117,8 @@ function Convert-ToUnixPath {
 
 # Publish-AurPackage publishes the package files of the working tree with
 # scripts/push-aur.sh, through Git Bash when it is installed and WSL otherwise.
-function Publish-AurPackage {
+function Publish-AurPackage
+{
     param(
         [Parameter(Mandatory = $true)]
         [string]$Version,
@@ -115,28 +126,34 @@ function Publish-AurPackage {
         [switch]$DryRun
     )
     $aurArguments = "--version $Version"
-    if ($Address) {
+    if ($Address)
+    {
         $aurArguments += " --address $Address"
     }
-    if ($DryRun) {
+    if ($DryRun)
+    {
         $aurArguments += " --dry-run"
     }
     $scriptRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     $bash = Find-GitBash
-    if ($bash) {
+    if ($bash)
+    {
         $unixRoot = Convert-ToUnixPath -Path $scriptRoot -Prefix "/"
         Write-Host "publishing the AUR package with $bash"
         & $bash -lc "cd '$unixRoot' && bash scripts/push-aur.sh $aurArguments"
-        if ($LASTEXITCODE -ne 0) {
+        if ($LASTEXITCODE -ne 0)
+        {
             throw "scripts/push-aur.sh failed"
         }
         return
     }
-    if (Get-Command wsl.exe -ErrorAction SilentlyContinue) {
+    if (Get-Command wsl.exe -ErrorAction SilentlyContinue)
+    {
         $unixRoot = Convert-ToUnixPath -Path $scriptRoot -Prefix "/mnt/"
         Write-Host "publishing the AUR package with wsl.exe"
         & wsl.exe -e bash -lc "cd '$unixRoot' && bash scripts/push-aur.sh $aurArguments"
-        if ($LASTEXITCODE -ne 0) {
+        if ($LASTEXITCODE -ne 0)
+        {
             throw "scripts/push-aur.sh failed"
         }
         return
@@ -151,51 +168,63 @@ $archive = Join-Path $work "go-fuck-$version.tar.gz"
 
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 Push-Location $root
-try {
+try
+{
     Write-Host "downloading release assets for v$version"
     & gh release download "v$version" --pattern checksums.txt --dir $work --clobber
-    if ($LASTEXITCODE -ne 0) {
+    if ($LASTEXITCODE -ne 0)
+    {
         throw "failed to download checksums.txt for v$version"
     }
 
     $url = "https://github.com/leafevans/go-fuck/archive/refs/tags/v$version.tar.gz"
     $downloaded = $false
-    try {
+    try
+    {
         Invoke-WebRequest -Uri $url -OutFile $archive -TimeoutSec 120
         $downloaded = $true
-    } catch {
+    } catch
+    {
         Write-Verbose "Invoke-WebRequest failed: $($_.Exception.Message)"
     }
-    if (-not $downloaded) {
+    if (-not $downloaded)
+    {
         # Windows PowerShell's Invoke-WebRequest sometimes fails with a closed
         # TLS connection; curl.exe ships with Windows 10+ and is more robust.
         $curl = Get-Command curl.exe -ErrorAction SilentlyContinue
-        if (-not $curl) {
+        if (-not $curl)
+        {
             throw "cannot download $url and curl.exe is not available"
         }
         & $curl.Source -fsSL --retry 3 --retry-delay 2 -o $archive $url
-        if ($LASTEXITCODE -ne 0) {
+        if ($LASTEXITCODE -ne 0)
+        {
             throw "failed to download $url"
         }
     }
-    if (-not (Test-Path -LiteralPath $archive)) {
+    if (-not (Test-Path -LiteralPath $archive))
+    {
         throw "failed to download $url"
     }
 
     & go run ./tools/update-packaging -version $version -checksums $checksums -aur-source $archive
-    if ($LASTEXITCODE -ne 0) {
+    if ($LASTEXITCODE -ne 0)
+    {
         throw "tools/update-packaging failed"
     }
 
     & go test ./packaging -count=1
-    if ($LASTEXITCODE -ne 0) {
+    if ($LASTEXITCODE -ne 0)
+    {
         throw "packaging tests failed"
     }
 
     $changed = & git status --porcelain -- Formula bucket packaging
-    if (-not $changed) {
+    if (-not $changed)
+    {
         Write-Host "manifests for v$version are already up to date"
-        if ($PushAur) {
+        if ($PushAur)
+        {
             Publish-AurPackage -Version $version -Address $AurAddress -DryRun:$AurDryRun
         }
         return
@@ -203,20 +232,25 @@ try {
 
     Write-Host "changed files:"
     $changed | ForEach-Object { Write-Host "  $_" }
-    if ($Commit) {
+    if ($Commit)
+    {
         & git add -- Formula bucket packaging
         & git commit -m "chore: update distribution manifests for v$version"
-        if ($LASTEXITCODE -ne 0) {
+        if ($LASTEXITCODE -ne 0)
+        {
             throw "failed to commit the regenerated manifests"
         }
         Write-Host "committed the manifests for v$version (not pushed)"
-    } else {
+    } else
+    {
         Write-Host "review the diff and commit it, or rerun with -Commit"
     }
-    if ($PushAur) {
+    if ($PushAur)
+    {
         Publish-AurPackage -Version $version -Address $AurAddress -DryRun:$AurDryRun
     }
-} finally {
+} finally
+{
     Pop-Location
     Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
 }

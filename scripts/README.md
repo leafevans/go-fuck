@@ -34,14 +34,16 @@ release helpers and tests are not part of normal installation. See the
 - Bash scripts start with `#!/usr/bin/env bash` and `set -euo pipefail`. The POSIX
   updater `update-go-fuck.sh` keeps `#!/bin/sh` and `set -eu` because the Windows
   updater feeds it to `sh` through WSL.
-- Every script must stay clean under `shellcheck scripts/*.sh`; add a narrow
-  `# shellcheck disable=` with a reason only for a deliberate exception. Quote
-  expansions, use `mktemp` directories with a `trap` for cleanup, and avoid
-  GNU-only flags such as `install -D` or `readlink -f` in scripts that also run
-  on macOS.
+- Every script must stay clean under `shellcheck scripts/*.sh` and
+  `shfmt -d -i 2 -sr -ci scripts/*.sh`; add a narrow `# shellcheck disable=` with
+  a reason only for a deliberate exception. Quote expansions, use `mktemp`
+  directories with a `trap` for cleanup, and avoid GNU-only flags such as
+  `install -D` or `readlink -f` in scripts that also run on macOS.
 - PowerShell scripts must keep loading on Windows PowerShell 5.1: keep
   `#Requires -Version 5.1`, `$ErrorActionPreference = "Stop"` and comment-based
-  help for user-facing scripts.
+  help for user-facing scripts. CI runs PSScriptAnalyzer with
+  `PSScriptAnalyzerSettings.psd1`; keep the remaining findings at zero instead of
+  adding rules to the exclusion list.
 
 See the [packaging guide](../packaging/README.md) for the release workflow and
 the [contribution guide](../CONTRIBUTING.md#testing) for test commands.

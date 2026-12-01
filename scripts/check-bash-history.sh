@@ -22,7 +22,7 @@ check_correction() {
   history -c
   history -s "$1"
   history -s 'f --yes'
-  f --yes >actual
+  f --yes > actual
   printf '%s\n' "$2" | diff -u - actual
 }
 check_correction 'fd wrongxx' 'wrong'

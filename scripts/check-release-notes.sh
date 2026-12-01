@@ -3,8 +3,8 @@ set -euo pipefail
 
 notes=${1:?usage: check-release-notes.sh FILE}
 if [[ ! -f "$notes" ]]; then
-    printf 'Release notes not found: %s\\n' "$notes" >&2
-    exit 1
+  printf 'Release notes not found: %s\\n' "$notes" >&2
+  exit 1
 fi
 
 # Release notes must contain at least one visible changelog bullet.
@@ -32,6 +32,6 @@ if ! awk '
     }
     END { exit !found }
 ' "$notes"; then
-    printf 'Release notes need at least one non-empty Markdown bullet: %s\\n' "$notes" >&2
-    exit 1
+  printf 'Release notes need at least one non-empty Markdown bullet: %s\\n' "$notes" >&2
+  exit 1
 fi

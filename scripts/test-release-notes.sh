@@ -15,10 +15,10 @@ cp release-notes/v1.2.3.md release-notes/v1x2x3.md
 printf ' \n' > release-notes/v1.2.4.md
 printf '## Changelog\n' > release-notes/v1.2.5.md
 for tag in v1x2x3 v1.2.4 v1.2.5 v1.2.6; do
-    : > "$GITHUB_OUTPUT"
-    if GITHUB_REF_NAME=$tag bash "$script"; then
-        printf 'Unexpected success for %s\n' "$tag" >&2
-        exit 1
-    fi
-    test ! -s "$GITHUB_OUTPUT"
+  : > "$GITHUB_OUTPUT"
+  if GITHUB_REF_NAME=$tag bash "$script"; then
+    printf 'Unexpected success for %s\n' "$tag" >&2
+    exit 1
+  fi
+  test ! -s "$GITHUB_OUTPUT"
 done

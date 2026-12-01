@@ -5,13 +5,13 @@ bin=$1
 mkdir "$2/zsh-history"
 cd "$2/zsh-history"
 mkdir bin
-printf '%s\n' '#!/bin/sh' 'echo "fixture: fd failed" >&2' 'exit 1' >bin/fd
-printf '%s\n' '#!/bin/sh' 'echo "fdd ran"' >bin/fdd
+printf '%s\n' '#!/bin/sh' 'echo "fixture: fd failed" >&2' 'exit 1' > bin/fd
+printf '%s\n' '#!/bin/sh' 'echo "fdd ran"' > bin/fdd
 chmod +x bin/fd bin/fdd
 
 env -i PATH="$PWD/bin:$(dirname "$bin"):/usr/bin:/bin" HOME="$PWD" ZDOTDIR="$PWD" \
   HISTFILE="$PWD/history" TF_SHELL=zsh GOFUCK_RULES=history GOFUCK_ALTER_HISTORY=false \
-  timeout 15 zsh -fis >actual <<'ZSH'
+  timeout 15 zsh -fis > actual << 'ZSH'
 HISTSIZE=100 SAVEHIST=100
 setopt EXTENDED_HISTORY INC_APPEND_HISTORY
 eval "$(go-fuck --alias f --capture-mode=rerun)"
