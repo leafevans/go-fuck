@@ -280,7 +280,10 @@ See the [release notes index](release-notes/README.md) for older releases.
 
 Releases are cut by pushing a `vX.Y.Z` tag; the Release workflow runs GoReleaser, and the
 distribution manifests are regenerated from the release checksums afterwards (see
-[packaging/README.md](packaging/README.md)). `scripts/update-manifests.ps1 -Version X.Y.Z` downloads
+[packaging/README.md](packaging/README.md)). The release commit adds
+`release-notes/vX.Y.Z.md` and bumps `internal/consts.Version` to the same version in one
+change: GoReleaser overrides the version through ldflags, but builds without ldflags (for
+example `go install`) report the constant, so the two must never drift. `scripts/update-manifests.ps1 -Version X.Y.Z` downloads
 the release assets, runs `tools/update-packaging`, checks the packaging tests and, with
 `-Commit`, commits the regenerated files; `-PushAur` also publishes the AUR package with
 `scripts/push-aur.sh` (Git Bash or WSL, plus an AUR SSH key). After the
