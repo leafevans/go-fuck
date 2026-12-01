@@ -3,6 +3,8 @@
 # The CI workflow runs this script once with Windows PowerShell 5.1 and once
 # with PowerShell 7. It creates failing commands, asks go-fuck for a suggestion
 # and checks both the suggestion and the result of running it.
+#Requires -Version 5.1
+
 param(
     [string]$Exe = "./go-fuck.exe"
 )

@@ -130,7 +130,9 @@ actual=${actual%% *}
 [ "$expected" = "$actual" ] || fail "checksum verification failed for $asset"
 
 tar -xzf "$tmp/$asset" -C "$tmp" go-fuck || fail "cannot extract go-fuck from $asset"
-[ -f "$tmp/go-fuck" ] && [ ! -L "$tmp/go-fuck" ] || fail "archive does not contain a regular go-fuck binary"
+if [ ! -f "$tmp/go-fuck" ] || [ -L "$tmp/go-fuck" ]; then
+  fail "archive does not contain a regular go-fuck binary"
+fi
 [ ! -d "$install_dir/go-fuck" ] || fail "installation target is a directory: $install_dir/go-fuck"
 mkdir -p "$install_dir"
 # Stage on the destination filesystem so a failed install preserves the old
@@ -142,6 +144,9 @@ staged=
 echo "go-fuck $version installed in $install_dir"
 
 active=$(command -v go-fuck || :)
+# -ef is unspecified by POSIX but implemented by dash, bash, zsh and busybox sh,
+# the only shells that run this updater.
+# shellcheck disable=SC3013
 if [ -z "$active" ]; then
   printf 'update-go-fuck: go-fuck is not on PATH. Add %s to PATH.\n' "$install_dir" >&2
 elif ! [ "$active" -ef "$install_dir/go-fuck" ]; then

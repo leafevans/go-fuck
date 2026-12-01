@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Feed separate input lines to interactive zsh so it records real history events.
-set -eu
+set -euo pipefail
 bin=$1
 mkdir "$2/zsh-history"
 cd "$2/zsh-history"

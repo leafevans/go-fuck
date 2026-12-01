@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Exercise a generated short alias against a private, deterministic history.
-set -eu
+set -euo pipefail
 bin=$1
 cd "$2"
 export HOME=$PWD HISTFILE=$PWD/history XDG_CONFIG_HOME=$PWD/config TF_SHELL=bash
@@ -9,7 +9,10 @@ mkdir history-bin
 printf '%s\n' '#!/bin/sh' 'case "$*" in *x) echo typo >&2; exit 1;; esac' 'echo "$*"' > history-bin/fd
 chmod +x history-bin/fd
 ln -s fd history-bin/fzf
-export PATH="$PWD/history-bin:$(dirname "$bin"):$PATH"
+bin_dir=$(dirname "$bin")
+export PATH="$PWD/history-bin:$bin_dir:$PATH"
+# The alias text comes from a process substitution, which ShellCheck cannot follow.
+# shellcheck source=/dev/null
 source <("$bin" --alias f --capture-mode=rerun)
 printf '%s\n' 'fd wrong' 'fd wrongx' 'f --yes' 'fzf --filter file' 'git stash' > "$HISTFILE"
 

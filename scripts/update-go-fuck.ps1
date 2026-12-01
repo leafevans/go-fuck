@@ -15,6 +15,8 @@ the Linux archive, then installs it through Ubuntu's own shell.
 ./update-go-fuck.ps1 -Version 2.33.0
 ./update-go-fuck.ps1 -SkipWsl
 #>
+#Requires -Version 5.1
+
 [CmdletBinding()]
 param(
     [string]$Version = "latest",
