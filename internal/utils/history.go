@@ -7,6 +7,17 @@ import (
 	"github.com/leafevans/go-fuck/v4/internal/types"
 )
 
+// builtinCommandSet caches the shell builtin names. Every shell reports the
+// same generic list, so one set serves them all.
+var builtinCommandSet = Memoize(func() map[string]bool {
+	commands := shells.Current().BuiltinCommands()
+	builtins := make(map[string]bool, len(commands))
+	for _, name := range commands {
+		builtins[name] = true
+	}
+	return builtins
+})
+
 // GetValidHistoryWithoutCurrent returns the history entries that can be
 // suggested as corrected commands.
 func GetValidHistoryWithoutCurrent(command *types.Command) []string {
@@ -16,11 +27,7 @@ func GetValidHistoryWithoutCurrent(command *types.Command) []string {
 
 	// GetAllExecutables populates the cached executable set as a side effect.
 	GetAllExecutables()
-	commands := shell.BuiltinCommands()
-	builtins := make(map[string]bool, len(commands))
-	for _, name := range commands {
-		builtins[name] = true
-	}
+	builtins := builtinCommandSet()
 
 	valid := make([]string, 0, len(history))
 	for i, line := range history {

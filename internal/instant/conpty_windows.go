@@ -4,49 +4,21 @@ package instant
 
 import (
 	"fmt"
-	"runtime"
+	"os"
+	"os/exec"
 	"sync"
 	"syscall"
-	"unsafe"
+
+	"github.com/charmbracelet/x/conpty"
+	"golang.org/x/sys/windows"
 )
 
-// Windows constants used by the ConPTY wrapper.
-const (
-	// extendedStartupInfoPresent tells CreateProcess that the startup
-	// information contains a thread attribute list.
-	extendedStartupInfoPresent = 0x00080000
-	// procThreadAttributePseudoConsole is PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE,
-	// the attribute that attaches a process to a pseudo console.
-	procThreadAttributePseudoConsole = 0x00020016
-	// waitInfinite is the INFINITE timeout of WaitForSingleObject.
-	waitInfinite = 0xFFFFFFFF
-)
+// Resolve lazily so older Windows installations can fall back without ConPTY.
+var kernel32DLL = windows.NewLazySystemDLL("kernel32.dll")
 
-// kernel32 procedures used by the Windows shell logger. They are resolved
-// lazily so that go-fuck keeps working on Windows versions without ConPTY.
-var (
-	kernel32DLL = syscall.NewLazyDLL("kernel32.dll")
-
-	procCreatePseudoConsole               = kernel32DLL.NewProc("CreatePseudoConsole")
-	procResizePseudoConsole               = kernel32DLL.NewProc("ResizePseudoConsole")
-	procClosePseudoConsole                = kernel32DLL.NewProc("ClosePseudoConsole")
-	procInitializeProcThreadAttributeList = kernel32DLL.NewProc("InitializeProcThreadAttributeList")
-	procDeleteProcThreadAttributeList     = kernel32DLL.NewProc("DeleteProcThreadAttributeList")
-	procUpdateProcThreadAttribute         = kernel32DLL.NewProc("UpdateProcThreadAttribute")
-)
-
-// conPTYAvailable reports whether the ConPTY API is available.
 func conPTYAvailable() bool {
-	procedures := [...]*syscall.LazyProc{
-		procCreatePseudoConsole,
-		procResizePseudoConsole,
-		procClosePseudoConsole,
-		procInitializeProcThreadAttributeList,
-		procDeleteProcThreadAttributeList,
-		procUpdateProcThreadAttribute,
-	}
-	for _, procedure := range procedures {
-		if err := procedure.Find(); err != nil {
+	for _, name := range []string{"CreatePseudoConsole", "ResizePseudoConsole", "ClosePseudoConsole", "InitializeProcThreadAttributeList", "DeleteProcThreadAttributeList", "UpdateProcThreadAttribute"} {
+		if err := kernel32DLL.NewProc(name).Find(); err != nil {
 			return false
 		}
 	}
@@ -54,206 +26,108 @@ func conPTYAvailable() bool {
 }
 
 // coordinate is the COORD structure of the Windows console API.
-type coordinate struct {
-	X int16
-	Y int16
-}
+type coordinate = windows.Coord
 
-// packed returns the value CreatePseudoConsole and ResizePseudoConsole expect
-// for a COORD passed through a register.
-func (c coordinate) packed() uintptr {
-	// #nosec G115 -- signed console coordinates are packed as their two's-complement bit pattern.
-	return uintptr(uint32(c.X)&0xffff | (uint32(c.Y)&0xffff)<<16)
-}
-
-// hresultFailed reports whether a Windows HRESULT has its failure bit set.
-func hresultFailed(result uintptr) bool {
-	return result&0x80000000 != 0
-}
-
-// hresultHex returns the low 32 bits of an HRESULT for diagnostic output.
-func hresultHex(result uintptr) uint64 {
-	return uint64(result) & 0xffffffff
-}
-
-// conPTY is a pseudo console with a shell process attached to it.
+// conPTY adapts the library's console/process setup to the session coordinator.
+// Adapter-owned os.Files keep IO independent of the library console lifetime.
 type conPTY struct {
-	in, out syscall.Handle
-	process syscall.Handle
-	// mu protects the pseudoconsole handle through the entire resize call.
-	mu  sync.Mutex
-	hpc syscall.Handle
+	console *conpty.ConPty
+	in, out *os.File
+	process windows.Handle
+	mu      sync.Mutex // serializes the complete Resize and Close operations
+	closed  bool
 }
 
-// startConPTY starts commandLine on a new pseudo console.
 func startConPTY(commandLine string, size coordinate) (*conPTY, error) {
-	var ptyIn, cmdIn syscall.Handle
-	if err := syscall.CreatePipe(&ptyIn, &cmdIn, nil, 0); err != nil {
+	// Parse only to find the executable. CmdLine below must remain byte-for-byte
+	// unchanged: cmd.exe and PowerShell do not share Go's argument quoting rules.
+	args, err := windows.DecomposeCommandLine(commandLine)
+	if err != nil {
+		return nil, err
+	}
+	if len(args) == 0 || args[0] == "" {
+		return nil, fmt.Errorf("empty logged shell command")
+	}
+	executable, err := exec.LookPath(args[0])
+	if err != nil {
+		return nil, err
+	}
+
+	// Own pipe creation so all four handles can be reclaimed if setup fails.
+	// Transfer only slave ends to the library. In pinned x/conpty v0.2.0 the
+	// master slots are used solely by its IO/accessors/Close, never Spawn. Zero
+	// master slots prevent a hidden reader from retaining the output pipe if
+	// our read fails; closing our os.File then really disconnects the reader.
+	// We never use library IO; CloseHandle(0) errors from library Close are
+	// intentionally ignored. Re-audit this ownership contract on upgrades.
+	var inputRead, inputWrite, outputRead, outputWrite windows.Handle
+	if err := windows.CreatePipe(&inputRead, &inputWrite, nil, 0); err != nil {
 		return nil, fmt.Errorf("create the input pipe: %w", err)
 	}
-
-	var cmdOut, ptyOut syscall.Handle
-	if err := syscall.CreatePipe(&cmdOut, &ptyOut, nil, 0); err != nil {
-		closeHandles(ptyIn, cmdIn)
+	if err := windows.CreatePipe(&outputRead, &outputWrite, nil, 0); err != nil {
+		closeHandles(inputRead, inputWrite)
 		return nil, fmt.Errorf("create the output pipe: %w", err)
 	}
-
-	hpc, err := createPseudoConsole(size, ptyIn, ptyOut)
+	console, err := conpty.NewWithPipes(uintptr(inputRead), 0, 0, uintptr(outputWrite), int(size.X), int(size.Y), 0)
 	if err != nil {
-		closeHandles(ptyIn, cmdIn, cmdOut, ptyOut)
+		// x/conpty v0.2.0 does not return its partial object: failures in
+		// attribute-list allocation/update leak its hidden HPCON (and possibly
+		// attribute list). We can reclaim the supplied pipes, but cannot repair
+		// that upstream constructor limitation through its public API.
+		closeHandles(inputRead, inputWrite, outputRead, outputWrite)
 		return nil, err
 	}
-
-	process, err := createProcessAttachedToPseudoConsole(hpc, commandLine)
-	// ConPTY owns its copies now. Keeping these pipe ends would hide EOF
-	// until the host closed its copies, even after ConPTY had disconnected.
-	closeHandles(ptyIn, ptyOut)
+	c := &conPTY{
+		console: console,
+		in:      os.NewFile(uintptr(inputWrite), "conpty-input"),
+		out:     os.NewFile(uintptr(outputRead), "conpty-output"),
+	}
+	_, process, err := console.Spawn(executable, nil, &syscall.ProcAttr{Sys: &syscall.SysProcAttr{CmdLine: commandLine}})
 	if err != nil {
-		closeHandles(cmdIn, cmdOut)
-		_, _, _ = procClosePseudoConsole.Call(uintptr(hpc))
+		c.in.Close()
+		c.out.Close()
+		c.closeConsole()
 		return nil, err
 	}
-	closeHandles(process.Thread)
-	return &conPTY{hpc: hpc, in: cmdIn, out: cmdOut, process: process.Process}, nil
+	c.process = windows.Handle(process)
+	return c, nil
 }
 
-// createPseudoConsole creates a pseudo console that reads its input from input
-// and writes its output to output.
-func createPseudoConsole(size coordinate, input, output syscall.Handle) (syscall.Handle, error) {
-	var hpc syscall.Handle
-	result, _, _ := procCreatePseudoConsole.Call(
-		size.packed(),
-		uintptr(input),
-		uintptr(output),
-		0,
-		uintptr(unsafe.Pointer(&hpc)),
-	)
-	if hresultFailed(result) {
-		return 0, fmt.Errorf("CreatePseudoConsole failed: 0x%08x", hresultHex(result))
-	}
-	return hpc, nil
-}
-
-// startupInfoEx is STARTUPINFOEXW: the startup information plus the thread
-// attribute list that attaches the new process to the pseudo console.
-type startupInfoEx struct {
-	startupInfo   syscall.StartupInfo
-	attributeList unsafe.Pointer
-}
-
-// createProcessAttachedToPseudoConsole starts commandLine attached to hpc.
-func createProcessAttachedToPseudoConsole(hpc syscall.Handle, commandLine string) (syscall.ProcessInformation, error) {
-	var process syscall.ProcessInformation
-
-	commandLinePtr, err := syscall.UTF16PtrFromString(commandLine)
-	if err != nil {
-		return process, err
-	}
-
-	attributeSize := uintptr(0)
-	_, _, attributeErr := procInitializeProcThreadAttributeList.Call(0, 1, 0, uintptr(unsafe.Pointer(&attributeSize)))
-	if attributeSize == 0 {
-		return process, fmt.Errorf("InitializeProcThreadAttributeList failed: %v", attributeErr)
-	}
-
-	attributes := make([]byte, attributeSize)
-	if result, _, callErr := procInitializeProcThreadAttributeList.Call(
-		uintptr(unsafe.Pointer(&attributes[0])),
-		1,
-		0,
-		uintptr(unsafe.Pointer(&attributeSize)),
-	); result == 0 {
-		return process, fmt.Errorf("InitializeProcThreadAttributeList failed: %w", callErr)
-	}
-
-	// The initialized list owns native resources even when updating it or
-	// creating the process fails. Keep its backing storage alive through deletion.
-	defer func() {
-		_, _, _ = procDeleteProcThreadAttributeList.Call(uintptr(unsafe.Pointer(&attributes[0])))
-		runtime.KeepAlive(attributes)
-	}()
-
-	if result, _, callErr := procUpdateProcThreadAttribute.Call(
-		uintptr(unsafe.Pointer(&attributes[0])),
-		0,
-		procThreadAttributePseudoConsole,
-		uintptr(hpc),
-		unsafe.Sizeof(hpc),
-		0,
-		0,
-	); result == 0 {
-		return process, fmt.Errorf("UpdateProcThreadAttribute failed: %w", callErr)
-	}
-
-	startup := startupInfoEx{attributeList: unsafe.Pointer(&attributes[0])}
-	startup.startupInfo.Cb = uint32(unsafe.Sizeof(startup))
-	startup.startupInfo.Flags = syscall.STARTF_USESTDHANDLES
-
-	err = syscall.CreateProcess(
-		nil,
-		commandLinePtr,
-		nil,
-		nil,
-		false,
-		extendedStartupInfoPresent,
-		nil,
-		nil,
-		&startup.startupInfo,
-		&process,
-	)
-	runtime.KeepAlive(attributes)
-	runtime.KeepAlive(commandLinePtr)
-	if err != nil {
-		return process, fmt.Errorf("CreateProcess failed: %w", err)
-	}
-	return process, nil
-}
-
-// wait blocks until the attached process exits and returns its exit code.
 func (c *conPTY) wait() shellExit {
-	if _, err := syscall.WaitForSingleObject(c.process, waitInfinite); err != nil {
+	if _, err := windows.WaitForSingleObject(c.process, windows.INFINITE); err != nil {
 		return shellExit{1, fmt.Errorf("wait for the logged shell: %w", err)}
 	}
 	var code uint32
-	if err := syscall.GetExitCodeProcess(c.process, &code); err != nil {
+	if err := windows.GetExitCodeProcess(c.process, &code); err != nil {
 		return shellExit{1, fmt.Errorf("get the logged shell exit code: %w", err)}
 	}
 	return shellExit{code: int(code)}
 }
 
-// resize resizes the pseudo console.
 func (c *conPTY) resize(size coordinate) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	// Hold the lifetime lock through the native call: closeConsole must not
-	// invalidate the handle while ResizePseudoConsole is using it.
-	hpc := c.hpc
-	if hpc == 0 {
+	if c.closed {
 		return fmt.Errorf("ResizePseudoConsole failed: the pseudo console is closed")
 	}
-	result, _, _ := procResizePseudoConsole.Call(uintptr(hpc), size.packed())
-	if hresultFailed(result) {
-		return fmt.Errorf("ResizePseudoConsole failed: 0x%08x", hresultHex(result))
-	}
-	return nil
+	return c.console.Resize(int(size.X), int(size.Y))
 }
 
-// closeConsole shuts down the pseudoconsole. The session coordinator calls
-// it while the output loop drains any final frame (unless the read end has
-// already been closed).
+// Called concurrently with output draining; it must not close our master files.
 func (c *conPTY) closeConsole() {
 	c.mu.Lock()
-	hpc := c.hpc
-	c.hpc = 0
-	c.mu.Unlock()
-	_, _, _ = procClosePseudoConsole.Call(uintptr(hpc))
+	defer c.mu.Unlock()
+	if c.closed {
+		return
+	}
+	c.closed = true
+	_ = c.console.Close()
 }
 
-// closeHandles closes the given handles, ignoring invalid ones.
-func closeHandles(handles ...syscall.Handle) {
+func closeHandles(handles ...windows.Handle) {
 	for _, handle := range handles {
 		if handle != 0 {
-			_ = syscall.CloseHandle(handle)
+			_ = windows.CloseHandle(handle)
 		}
 	}
 }

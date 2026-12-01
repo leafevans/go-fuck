@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/leafevans/go-fuck/v4/internal/consts"
+	"golang.org/x/term"
 )
 
 // VersionInfo describes the build and environment printed by --version --verbose.
@@ -67,15 +68,8 @@ func printVersion(w io.Writer, renderer Renderer, info VersionInfo, verbose bool
 	}
 }
 
-// IsTerminal reports whether w is a character device such as a terminal.
+// IsTerminal reports whether w is a terminal.
 func IsTerminal(w io.Writer) bool {
 	file, ok := w.(*os.File)
-	if !ok {
-		return false
-	}
-	info, err := file.Stat()
-	if err != nil {
-		return false
-	}
-	return info.Mode()&os.ModeCharDevice != 0
+	return ok && term.IsTerminal(int(file.Fd()))
 }

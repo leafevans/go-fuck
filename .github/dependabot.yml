@@ -10,6 +10,7 @@ updates:
       terminal:
         patterns:
           - "github.com/creack/pty"
+          - "github.com/charmbracelet/x/conpty"
           - "github.com/rivo/uniseg"
           - "golang.org/x/*"
   - package-ecosystem: "github-actions"

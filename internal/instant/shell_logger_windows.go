@@ -13,26 +13,11 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
-	"unsafe"
 
 	"github.com/leafevans/go-fuck/v4/internal/consts"
-)
-
-// Windows console mode flags.
-const (
-	enableProcessedInput            = 0x0001
-	enableLineInput                 = 0x0002
-	enableEchoInput                 = 0x0004
-	enableWindowInput               = 0x0008
-	enableMouseInput                = 0x0010
-	enableInsertMode                = 0x0020
-	enableQuickEditMode             = 0x0040
-	enableExtendedFlags             = 0x0080
-	enableProcessedOutput           = 0x0001
-	enableVirtualTerminalProcessing = 0x0004
-	enableVirtualTerminalInput      = 0x0200
+	"golang.org/x/sys/windows"
+	"golang.org/x/term"
 )
 
 // defaultColumns and defaultRows are used when the terminal size cannot be
@@ -40,13 +25,6 @@ const (
 const (
 	defaultColumns = 120
 	defaultRows    = 30
-)
-
-// Console procedures used by the shell logger.
-var (
-	procGetConsoleMode             = kernel32DLL.NewProc("GetConsoleMode")
-	procSetConsoleMode             = kernel32DLL.NewProc("SetConsoleMode")
-	procGetConsoleScreenBufferInfo = kernel32DLL.NewProc("GetConsoleScreenBufferInfo")
 )
 
 // Supported reports whether the shell logger can be started on this platform.
@@ -137,11 +115,7 @@ func quoteWindowsCommandLineArg(argument string) string {
 // other reasons and must not end the logged shell.
 func terminalStdin(stdin io.Reader) bool {
 	file, ok := stdin.(*os.File)
-	if !ok {
-		return false
-	}
-	_, ok = consoleMode(syscall.Handle(file.Fd()))
-	return ok
+	return ok && term.IsTerminal(int(file.Fd()))
 }
 
 // runLoggedShellContext owns the ConPTY session and its child process. It
@@ -174,7 +148,7 @@ func runLoggedShellContext(ctx context.Context, commandLine string, stdin io.Rea
 	// Transfer the write end to an os.File. A caller-owned Reader can outlive
 	// this session if its Read blocks. A late write then sees a closed file,
 	// never a reused raw handle.
-	inputFile := os.NewFile(uintptr(pty.in), "conpty-input")
+	inputFile := pty.in
 	defer inputFile.Close()
 	inputDone := make(chan struct{})
 	go func() {
@@ -206,8 +180,7 @@ func runLoggedShellContext(ctx context.Context, commandLine string, stdin io.Rea
 
 	buffer := make([]byte, 4096)
 	for {
-		var count uint32
-		readErr := syscall.ReadFile(pty.out, buffer, &count, nil)
+		count, readErr := pty.out.Read(buffer)
 		if count > 0 && ctx.Err() == nil {
 			if _, err := output.Write(buffer[:count]); err != nil {
 				stop(err)
@@ -216,8 +189,8 @@ func runLoggedShellContext(ctx context.Context, commandLine string, stdin io.Rea
 		// After a writer failure, keep reading and discard the output. If
 		// reading itself failed, close our read end before waiting for ConPTY.
 		if readErr != nil || count == 0 {
-			closeHandles(pty.out)
-			if readErr != nil && readErr != syscall.ERROR_BROKEN_PIPE && readErr != syscall.ERROR_HANDLE_EOF {
+			_ = pty.out.Close()
+			if readErr != nil && !errors.Is(readErr, io.EOF) && !errors.Is(readErr, windows.ERROR_BROKEN_PIPE) && !errors.Is(readErr, windows.ERROR_HANDLE_EOF) {
 				stop(readErr)
 			}
 			break
@@ -249,7 +222,7 @@ func waitLoggedShell(ctx context.Context, pty *conPTY, terminalDone <-chan struc
 	case <-ctx.Done():
 	case <-terminalDone:
 	}
-	_ = syscall.TerminateProcess(pty.process, 1)
+	_ = windows.TerminateProcess(pty.process, 1)
 	return <-waited
 }
 
@@ -310,43 +283,12 @@ func writeLogSize(writer io.Writer, size coordinate) error {
 // consoleSize returns the size of the terminal that displays stdout.
 func consoleSize(stdout io.Writer) coordinate {
 	if file, ok := stdout.(*os.File); ok {
-		if size, ok := windowSize(syscall.Handle(file.Fd())); ok {
-			return size
+		columns, rows, err := term.GetSize(int(file.Fd()))
+		if err == nil && columns > 0 && rows > 0 && columns <= 0x7FFF && rows <= 0x7FFF {
+			return coordinate{X: int16(columns), Y: int16(rows)}
 		}
 	}
 	return coordinate{X: defaultColumns, Y: defaultRows}
-}
-
-// consoleScreenBufferInfo is the CONSOLE_SCREEN_BUFFER_INFO structure.
-type consoleScreenBufferInfo struct {
-	Size              coordinate
-	CursorPosition    coordinate
-	Attributes        uint16
-	Window            smallRect
-	MaximumWindowSize coordinate
-}
-
-// smallRect is the SMALL_RECT structure.
-type smallRect struct {
-	Left   int16
-	Top    int16
-	Right  int16
-	Bottom int16
-}
-
-// windowSize returns the visible size of the console window of handle.
-func windowSize(handle syscall.Handle) (coordinate, bool) {
-	info := consoleScreenBufferInfo{}
-	result, _, _ := procGetConsoleScreenBufferInfo.Call(uintptr(handle), uintptr(unsafe.Pointer(&info)))
-	if result == 0 {
-		return coordinate{}, false
-	}
-	columns := int(info.Window.Right) - int(info.Window.Left) + 1
-	rows := int(info.Window.Bottom) - int(info.Window.Top) + 1
-	if columns <= 0 || rows <= 0 || columns > 0x7FFF || rows > 0x7FFF {
-		return coordinate{}, false
-	}
-	return coordinate{X: int16(columns), Y: int16(rows)}, true
 }
 
 // makeRawConsole switches the terminal into the raw mode that the logged shell
@@ -355,19 +297,19 @@ func windowSize(handle syscall.Handle) (coordinate, bool) {
 func makeRawConsole(stdin io.Reader, stdout io.Writer) func() {
 	restores := make([]func(), 0, 2)
 	if file, ok := stdin.(*os.File); ok {
-		handle := syscall.Handle(file.Fd())
+		handle := windows.Handle(file.Fd())
 		if mode, ok := consoleMode(handle); ok {
-			raw := mode &^ uint32(enableProcessedInput|enableLineInput|enableEchoInput|enableWindowInput|enableMouseInput|enableInsertMode|enableQuickEditMode)
-			raw |= enableExtendedFlags | enableVirtualTerminalInput
+			raw := mode &^ uint32(windows.ENABLE_PROCESSED_INPUT|windows.ENABLE_LINE_INPUT|windows.ENABLE_ECHO_INPUT|windows.ENABLE_WINDOW_INPUT|windows.ENABLE_MOUSE_INPUT|windows.ENABLE_INSERT_MODE|windows.ENABLE_QUICK_EDIT_MODE)
+			raw |= windows.ENABLE_EXTENDED_FLAGS | windows.ENABLE_VIRTUAL_TERMINAL_INPUT
 			if setConsoleMode(handle, raw) {
 				restores = append(restores, func() { setConsoleMode(handle, mode) })
 			}
 		}
 	}
 	if file, ok := stdout.(*os.File); ok {
-		handle := syscall.Handle(file.Fd())
+		handle := windows.Handle(file.Fd())
 		if mode, ok := consoleMode(handle); ok {
-			output := mode | enableProcessedOutput | enableVirtualTerminalProcessing
+			output := mode | windows.ENABLE_PROCESSED_OUTPUT | windows.ENABLE_VIRTUAL_TERMINAL_PROCESSING
 			if setConsoleMode(handle, output) {
 				restores = append(restores, func() { setConsoleMode(handle, mode) })
 			}
@@ -381,17 +323,15 @@ func makeRawConsole(stdin io.Reader, stdout io.Writer) func() {
 }
 
 // consoleMode returns the mode of a console handle.
-func consoleMode(handle syscall.Handle) (uint32, bool) {
+func consoleMode(handle windows.Handle) (uint32, bool) {
 	var mode uint32
-	result, _, _ := procGetConsoleMode.Call(uintptr(handle), uintptr(unsafe.Pointer(&mode)))
-	if result == 0 {
+	if err := windows.GetConsoleMode(handle, &mode); err != nil {
 		return 0, false
 	}
 	return mode, true
 }
 
 // setConsoleMode replaces the mode of a console handle.
-func setConsoleMode(handle syscall.Handle, mode uint32) bool {
-	result, _, _ := procSetConsoleMode.Call(uintptr(handle), uintptr(mode))
-	return result != 0
+func setConsoleMode(handle windows.Handle, mode uint32) bool {
+	return windows.SetConsoleMode(handle, mode) == nil
 }
