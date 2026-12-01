@@ -103,6 +103,12 @@ tasks:
     cmds:
       - '{{.GO}} run ./tools/checkfmt'
 
+  scripts-lint:
+    desc: Run ShellCheck over the shell scripts (Linux or macOS)
+    platforms: [linux, darwin]
+    cmds:
+      - 'shellcheck scripts/*.sh'
+
   lint:
     desc: Run golangci-lint with the repository configuration
     cmds:

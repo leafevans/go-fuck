@@ -36,6 +36,8 @@ executed. Requires -PushAur.
 .EXAMPLE
 ./scripts/update-manifests.ps1 -Version 2.19.0 -PushAur -AurAddress 209.126.35.78
 #>
+#Requires -Version 5.1
+
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true, Position = 0)]

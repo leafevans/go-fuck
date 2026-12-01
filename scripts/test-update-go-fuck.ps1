@@ -1,4 +1,6 @@
 # Offline driver for updater_test.go. All downloads and WSL calls are mocked.
+#Requires -Version 5.1
+
 param([string]$Updater, [string]$InstallDir, [string]$Version)
 $ErrorActionPreference = "Stop"
 $fixture = $env:UPDATER_FIXTURES

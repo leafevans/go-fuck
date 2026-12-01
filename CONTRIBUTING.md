@@ -137,6 +137,10 @@ go run ./tools/gen-rule-list
 - **Formatting.** Run `gofmt -s -w .` (`task fmt`). CI fails when any file is not formatted.
   Comments and identifiers must be in English.
 - **Vetting.** `go vet ./...` must be clean.
+- **Shell scripts.** Bash scripts use `#!/usr/bin/env bash` and `set -euo pipefail`; keep them
+  clean under `task scripts-lint` (ShellCheck in CI), quote expansions and stay compatible with
+  macOS's older Bash and BSD tools. The POSIX updater keeps `#!/bin/sh` with `set -eu` because WSL
+  feeds it to `sh`. PowerShell helpers must keep loading on Windows PowerShell 5.1.
 - **Linting.** `task lint` runs `golangci-lint` with the repository configuration; keep the
   build green.
 - **Security.** `task vuln` and `task gosec` are blocking CI checks. The versions are pinned in the

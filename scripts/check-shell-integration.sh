@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2016 # These snippets are single-quoted on purpose: the target shell expands them.
 #
 # check-shell-integration.sh verifies the generated shell aliases and the
 # --setup configuration for bash, zsh, fish and tcsh. It is used by CI on Linux
