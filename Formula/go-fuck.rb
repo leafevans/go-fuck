@@ -11,26 +11,26 @@
 class GoFuck < Formula
   desc "Blazingly fast reimplementation of thefuck in Go"
   homepage "https://github.com/leafevans/go-fuck"
-  version "4.5.0"
+  version "4.5.1"
   license "MIT"
 
   on_macos do
     if Hardware::CPU.arm?
-      url "https://github.com/leafevans/go-fuck/releases/download/v4.5.0/go-fuck_4.5.0_darwin_arm64.tar.gz"
-      sha256 "f6cdecef6767753b3880a2a01b2620e9cd8303d7437d18b29231ae1c6f754bf6"
+      url "https://github.com/leafevans/go-fuck/releases/download/v4.5.1/go-fuck_4.5.1_darwin_arm64.tar.gz"
+      sha256 "88f1cdebc48165cb4aabbb06a0c370236be9a38c3c23c38e6729454c12da0930"
     else
-      url "https://github.com/leafevans/go-fuck/releases/download/v4.5.0/go-fuck_4.5.0_darwin_amd64.tar.gz"
-      sha256 "05ea4998d43f855623cbb8ceb656fc0fe635ae757ec227b6769b3f6fbbef816a"
+      url "https://github.com/leafevans/go-fuck/releases/download/v4.5.1/go-fuck_4.5.1_darwin_amd64.tar.gz"
+      sha256 "7685263ac0f32c7bdff64d65aa72a693d7dfa2ca2b7e9c64155be55abc686c54"
     end
   end
 
   on_linux do
     if Hardware::CPU.arm?
-      url "https://github.com/leafevans/go-fuck/releases/download/v4.5.0/go-fuck_4.5.0_linux_arm64.tar.gz"
-      sha256 "8c188afa5dddc3e7701fb21f0f243e75d349ad3e8c395fe1a27b7eff41f80304"
+      url "https://github.com/leafevans/go-fuck/releases/download/v4.5.1/go-fuck_4.5.1_linux_arm64.tar.gz"
+      sha256 "273fe622de4de05626a589b65e13ede22d4fba2743d806da490186a6bd47e2fa"
     else
-      url "https://github.com/leafevans/go-fuck/releases/download/v4.5.0/go-fuck_4.5.0_linux_amd64.tar.gz"
-      sha256 "f97cc5505cc78fc4cd8c935c41a74d38b92296b0e1da010ca4312924b13a7165"
+      url "https://github.com/leafevans/go-fuck/releases/download/v4.5.1/go-fuck_4.5.1_linux_amd64.tar.gz"
+      sha256 "cd4cbb037428bf37f048881336b18164e60b535a6190325ddc779eda77ed8493"
     end
   end
 
