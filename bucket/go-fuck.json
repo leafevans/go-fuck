@@ -2,12 +2,12 @@
   "$schema": "https://raw.githubusercontent.com/ScoopInstaller/Scoop/master/schema.json",
   "architecture": {
     "64bit": {
-      "hash": "a994911e595bc2cd53d4fa08c278165b0c34f58af47ac3c66ff019c1fea6544d",
-      "url": "https://github.com/leafevans/go-fuck/releases/download/v4.5.0/go-fuck_4.5.0_windows_amd64.zip"
+      "hash": "0d800c002f5974c2a17c09aacedd6293e055fc7927e129d27b630bda9e2ac501",
+      "url": "https://github.com/leafevans/go-fuck/releases/download/v4.5.1/go-fuck_4.5.1_windows_amd64.zip"
     },
     "arm64": {
-      "hash": "9bf19fc55e95a379a01329bce4fad0ba05c373fddb8fc553e71d038ffe8b0855",
-      "url": "https://github.com/leafevans/go-fuck/releases/download/v4.5.0/go-fuck_4.5.0_windows_arm64.zip"
+      "hash": "30d00d2587a93255ba6ceee8e8de09b9b71bfbc6ee71829de370853d20d5a244",
+      "url": "https://github.com/leafevans/go-fuck/releases/download/v4.5.1/go-fuck_4.5.1_windows_arm64.zip"
     }
   },
   "autoupdate": {
@@ -27,5 +27,5 @@
   "description": "Blazingly fast reimplementation of thefuck in Go.",
   "homepage": "https://github.com/leafevans/go-fuck",
   "license": "MIT",
-  "version": "4.5.0"
+  "version": "4.5.1"
 }
