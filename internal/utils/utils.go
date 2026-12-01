@@ -5,6 +5,7 @@ package utils
 import (
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/leafevans/go-fuck/v4/internal/conf"
@@ -26,7 +27,11 @@ func IsApp(command *types.Command, atLeast int, appNames ...string) bool {
 	if len(parts) <= atLeast {
 		return false
 	}
-	base := filepath.Base(parts[0])
+	// Avoid cleaning a bare name: most app rules match on a plain program name.
+	base := parts[0]
+	if base == "" || strings.ContainsAny(base, "/\\:") {
+		base = filepath.Base(base)
+	}
 	return slices.Contains(appNames, base)
 }
 

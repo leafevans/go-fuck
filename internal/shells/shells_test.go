@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -222,6 +223,15 @@ func TestBuiltinCommands(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("BuiltinCommands() does not contain cd")
+	}
+}
+
+func TestBuiltinCommandsSharedByShells(t *testing.T) {
+	want := NewGeneric().BuiltinCommands()
+	for _, shell := range []Shell{NewBash(), NewZsh(), NewFish(), NewTcsh(), NewPowershell()} {
+		if got := shell.BuiltinCommands(); !slices.Equal(got, want) {
+			t.Fatalf("%T returns %q, want the shared %q", shell, got, want)
+		}
 	}
 }
 
