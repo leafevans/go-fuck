@@ -13,8 +13,9 @@ the project, which checks CI runs and the conventions used in the repository.
 
 The project primarily uses the standard library, with focused pure-Go terminal dependencies:
 `golang.org/x/term` for raw terminal modes, `github.com/creack/pty` for Unix PTYs,
-`golang.org/x/sys` for platform APIs and `github.com/rivo/uniseg` for Unicode grapheme
-segmentation and display width in the Windows log renderer.
+`golang.org/x/sys` for platform APIs, `github.com/charmbracelet/x/conpty` for Windows
+pseudo-console creation and process attachment, and `github.com/rivo/uniseg` for Unicode
+grapheme segmentation and display width in the Windows log renderer.
 Go downloads the pinned modules automatically when building
 or testing; run `go mod download` beforehand for offline work. Release binaries do not require Go,
 cgo or separately installed modules. `github.com/google/go-cmp/cmp` is used only by tests for
@@ -22,6 +23,25 @@ readable structured diffs; it is not linked into the release executable. The opt
 `task bench-compare` command runs a separately version-pinned `benchstat` tool and may need an
 additional download; it is not a runtime dependency or part of the application module graph.
 See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Windows ConPTY lifecycle
+
+The Windows adapter delegates pseudo-console creation, process attachment and resize/close
+to `github.com/charmbracelet/x/conpty`. The adapter exclusively owns both master pipe
+ends as `os.File` values: delayed input writes cannot target recycled handles, and output
+can drain to EOF independently of wrapper shutdown. The pinned v0.2.0 implementation
+accepts absent master handles in `NewWithPipes`; only slave ends are transferred to it.
+The adapter never calls wrapper `Read`/`Write`, and ignores its `Close` errors from the
+absent master slots. This ownership arrangement must be rechecked when upgrading the
+wrapper. Process wait/termination and resize-versus-close synchronization remain the
+adapter's responsibility.
+
+Known upstream limitation in v0.2.0: if `NewWithPipes` creates the pseudo-console but
+then fails to allocate or update its process attribute list, it returns no object and
+does not release that hidden console/attribute list. The adapter cleans up all supplied
+pipe handles, but cannot recover those hidden resources through the public API. This
+failure-path limitation needs an upstream fix before claiming leak-free initialization;
+successful-session and ordinary child-start failure tests do not exercise it.
 
 ## Getting started
 

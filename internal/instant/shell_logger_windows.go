@@ -174,7 +174,7 @@ func runLoggedShellContext(ctx context.Context, commandLine string, stdin io.Rea
 	// Transfer the write end to an os.File. A caller-owned Reader can outlive
 	// this session if its Read blocks. A late write then sees a closed file,
 	// never a reused raw handle.
-	inputFile := os.NewFile(uintptr(pty.in), "conpty-input")
+	inputFile := pty.in
 	defer inputFile.Close()
 	inputDone := make(chan struct{})
 	go func() {
@@ -206,8 +206,7 @@ func runLoggedShellContext(ctx context.Context, commandLine string, stdin io.Rea
 
 	buffer := make([]byte, 4096)
 	for {
-		var count uint32
-		readErr := syscall.ReadFile(pty.out, buffer, &count, nil)
+		count, readErr := pty.out.Read(buffer)
 		if count > 0 && ctx.Err() == nil {
 			if _, err := output.Write(buffer[:count]); err != nil {
 				stop(err)
@@ -216,8 +215,8 @@ func runLoggedShellContext(ctx context.Context, commandLine string, stdin io.Rea
 		// After a writer failure, keep reading and discard the output. If
 		// reading itself failed, close our read end before waiting for ConPTY.
 		if readErr != nil || count == 0 {
-			closeHandles(pty.out)
-			if readErr != nil && readErr != syscall.ERROR_BROKEN_PIPE && readErr != syscall.ERROR_HANDLE_EOF {
+			_ = pty.out.Close()
+			if readErr != nil && !errors.Is(readErr, io.EOF) && !errors.Is(readErr, syscall.ERROR_BROKEN_PIPE) && !errors.Is(readErr, syscall.ERROR_HANDLE_EOF) {
 				stop(readErr)
 			}
 			break
