@@ -8,6 +8,7 @@ multi-channel distribution for go-fuck.
 | Homebrew (macOS/Linux) | `Formula/go-fuck.rb`                                            | `brew tap leafevans/go-fuck https://github.com/leafevans/go-fuck && brew trust leafevans/go-fuck && brew install go-fuck` |
 | Scoop (Windows)        | `bucket/go-fuck.json`                                           | `scoop bucket add go-fuck https://github.com/leafevans/go-fuck` then `scoop install go-fuck`                              |
 | AUR (Arch Linux)       | `packaging/aur/`                                                | `yay -S go-fuck`, or clone `https://aur.archlinux.org/go-fuck.git` and run `makepkg -si`                                  |
+| Windows (winget)       | [`leafevans/gof`](https://github.com/leafevans/gof)              | `winget install leafevans.gof`                                                                                            |
 | Prebuilt binaries      | GitHub releases                                                 | download and put `go-fuck` on `PATH`                                                                                      |
 | Go toolchain           | `go install github.com/leafevans/go-fuck/v4/cmd/go-fuck@latest` |                                                                                                                           |
 
@@ -52,6 +53,51 @@ scoop install go-fuck
 as `go-fuck`. `checkver`/`autoupdate` point at the GitHub releases and the
 `checksums.txt` asset, so the manifest can be refreshed by a maintainer with
 `scoop checkver` once the bucket is checked out.
+
+## Windows Package Manager (winget)
+
+The package is published as `leafevans.gof` and installs `gof.exe`:
+
+```powershell
+winget install leafevans.gof
+```
+
+winget validates the manifest content, so the installers cannot be served from
+a URL that contains the upstream project name. The package therefore lives in a
+separate distribution repository,
+[`leafevans/gof`](https://github.com/leafevans/gof): it republishes the
+Windows release archives with the executable renamed to `gof.exe`, and keeps
+the manifests under `winget/`.
+
+To publish a new upstream release:
+
+1. Repack the assets in `leafevans/gof`:
+
+   ```powershell
+   pwsh scripts/publish-winget-release.ps1 -Version X.Y.Z
+   ```
+
+   The script downloads the upstream
+   `go-fuck_X.Y.Z_windows_{amd64,arm64}.zip` archives, renames `go-fuck.exe` to
+   `gof.exe`, publishes `gof_X.Y.Z_windows_*.zip` as a release there and
+   prints the SHA256 of both archives.
+
+2. Copy `winget/<previous version>/` to `winget/X.Y.Z/`, then update the
+   version, installer URLs, `InstallerSha256` values and `ReleaseNotesUrl`.
+   Validate the result:
+
+   ```powershell
+   winget validate --manifest winget/X.Y.Z
+   ```
+
+3. Submit a `New version: leafevans.gof version X.Y.Z` pull request to
+   [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) under
+   `manifests/l/leafevans/gof/X.Y.Z/`. Updates to an accepted package are
+   reviewed faster than the first submission.
+
+The upstream release assets must keep the
+`go-fuck_<version>_windows_<arch>.zip` naming because the repack script matches
+on it.
 
 ## AUR
 
